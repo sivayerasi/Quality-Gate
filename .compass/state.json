@@ -1,0 +1,93 @@
+{
+  "current_phase": "build",
+  "phases": {
+    "explore": {
+      "sprints": [
+        {
+          "hypothesis": "We believe a Strands agent can test another Strands agent on AgentCore by running test cases, reading the agent's trace, and giving a fair pass or fail score",
+          "success_signal": "Runs 10 tests on one target agent without manual help; reads tool calls from the trace; AI judge agrees with human on at least 8 of 10 answers",
+          "kill_criteria": [
+            "Cannot read tool calls and steps from AgentCore traces",
+            "Judge agrees with human on fewer than 6 of 10 answers after 2 rubric improvements",
+            "10 tests cost more than $0.50"
+          ],
+          "riskiest_assumption": "We can read the target agent's tool calls and steps from AgentCore traces",
+          "start_time": "2026-12-23T04:08:24.940041+00:00",
+          "duration_hours": 4,
+          "status": "complete",
+          "verdict": "validated",
+          "ended_at": "2026-12-23T07:24:44.230496+00:00",
+          "success_signal_met": true,
+          "kill_criteria_hit": null,
+          "riskiest_assumption_correct": true,
+          "record": "docs/explorations/001-strands-agent-tests-agentcore-agents.md",
+          "learnings": [
+            "Tool calls readable locally (agent.messages) and on AgentCore (execute_tool spans by session.id)",
+            "Judge matched human 8/10; rubric gaps cause wrong passes",
+            "AI-written tests need code validation and human review",
+            "Cost ~$0.01 for the full experiment"
+          ],
+          "carry_forward": {
+            "constraints": [
+              "Cloud traces arrive ~1 min late",
+              "Unique session id per test",
+              "Shared AWS account: use unique names"
+            ],
+            "validated_patterns": [
+              "Rule checks + LLM judge",
+              "Strands interrupt for human approval",
+              "Structured output for tests and verdicts"
+            ],
+            "risks": [
+              "Wrong AI-generated tests",
+              "Rubric gaps",
+              "Same model family for judge and target",
+              "Admin-level deploy role"
+            ]
+          }
+        }
+      ],
+      "status": "graduated",
+      "graduated_at": "2026-12-23T07:41:17.078302+00:00"
+    },
+    "define": {
+      "status": "complete",
+      "sections": {
+        "vision": "complete",
+        "compliance": "complete",
+        "stakeholders": "complete",
+        "nfrs": "complete",
+        "risks": "complete",
+        "backlog": "complete"
+      },
+      "completed_at": "2026-12-23T11:16:01.380775+00:00"
+    },
+    "decide": {
+      "status": "complete",
+      "decisions_pending": [],
+      "decisions_completed": [
+        "D1",
+        "D4",
+        "D5",
+        "D8",
+        "D2",
+        "D3",
+        "D6",
+        "D7",
+        "D9",
+        "D10"
+      ],
+      "deferred": [
+        {
+          "id": "D11",
+          "reason": "CI/CD out of v1 scope"
+        }
+      ],
+      "completed_at": "2026-12-23T12:04:10.301453+00:00"
+    },
+    "build": {
+      "status": "not_started"
+    }
+  },
+  "decisions_completed": []
+}

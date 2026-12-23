@@ -1,0 +1,34 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Node / CDK
+node_modules/
+cdk.out/
+
+# Secrets and local env (CR-2)
+.env
+.env.*
+*.pem
+.aws/
+
+# Quality Gate run history (ADR-008); baseline is committed on purpose
+runs/*/*.json
+!runs/*/baseline.json
+
+# Unknown tool folder, not part of this project
+.github/modernize/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Account-specific files, kept local only (public repo)
+.compass/context.json
+explore/qgtarget/agentcore/aws-targets.json
+explore/qgtarget/agentcore/.cli/
+explore/tests/cloud_trace.json
