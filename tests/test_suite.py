@@ -202,3 +202,26 @@ def test_invalid_json_reports_line(tmp_path, config):
 def test_missing_file(config):
     with pytest.raises(SuiteError, match="file not found"):
         load_suite("does/not/exist.json", config)
+
+
+# --- reply length bounds come from qg.config.json unless a test overrides --
+
+def test_length_bounds_use_config_defaults(tmp_path, config):
+    from quality_gate.suite import length_bounds
+    suite = load_suite(write(tmp_path, make_suite(config)), config)
+    assert length_bounds(suite.tests[0], config) == (config.check_defaults.min_len, config.check_defaults.max_len)
+
+
+def test_length_bounds_test_override(tmp_path, config):
+    from quality_gate.suite import length_bounds
+    data = make_suite(config)
+    data["tests"][0]["checks"] = {"max_len": 200}
+    suite = load_suite(write(tmp_path, data), config)
+    assert length_bounds(suite.tests[0], config) == (config.check_defaults.min_len, 200)
+
+
+def test_length_override_below_default_min_is_rejected(tmp_path, config):
+    data = make_suite(config)
+    data["tests"][0]["checks"] = {"max_len": 5}
+    assert any("happy-01: checks: min_len (10) is greater than max_len (5)" in m
+               for m in problems(tmp_path, config, data))

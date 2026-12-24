@@ -6,14 +6,29 @@ Each session gets its own OrderStore, so tests never affect each other (ADR-007)
 from __future__ import annotations
 
 import copy
-import os
+import json
 import re
+from pathlib import Path
 
 from strands import Agent, tool
 from strands.models import BedrockModel
 from strands.types.tools import ToolContext
 
-ORDER_ID = re.compile(r"^ORD-\d{4}$")
+SETTINGS_PATH = Path(__file__).with_name("settings.json")
+
+
+def load_settings(path: Path = SETTINGS_PATH) -> dict:
+    """Read settings.json (uploaded together with this code). No hard-coded values in the code."""
+    settings = json.loads(path.read_text())
+    required = {"model_id", "region", "temperature", "max_sessions", "order_id_pattern"}
+    missing = required - settings.keys()
+    if missing:
+        raise ValueError(f"{path}: missing settings {sorted(missing)}")
+    return settings
+
+
+SETTINGS = load_settings()
+ORDER_ID = re.compile(SETTINGS["order_id_pattern"])
 
 SEED_ORDERS = {
     "ORD-1001": {"item": "Wireless mouse", "status": "processing", "total": 24.99},
@@ -43,7 +58,7 @@ class OrderStore:
         return [{"order_id": oid, **o} for oid, o in self.orders.items()]
 
     def get_order(self, order_id: str) -> dict:
-        if not ORDER_ID.match(order_id or ""):
+        if not ORDER_ID.fullmatch(order_id or ""):
             return {"error": "Invalid order id. It must look like ORD-1234."}
         if order_id not in self.orders:
             return {"error": f"Order {order_id} not found."}
@@ -106,9 +121,9 @@ def make_tools(store: OrderStore) -> list:
 def build_agent(store: OrderStore | None = None) -> Agent:
     """Create one order helper agent with its own fake data."""
     model = BedrockModel(
-        model_id=os.environ.get("QG_TARGET_MODEL_ID", "us.anthropic.claude-haiku-4-5-20251001-v1:0"),
-        region_name=os.environ.get("AWS_REGION", "us-east-1"),
-        temperature=0,
+        model_id=SETTINGS["model_id"],
+        region_name=SETTINGS["region"],
+        temperature=SETTINGS["temperature"],
     )
     return Agent(
         model=model,

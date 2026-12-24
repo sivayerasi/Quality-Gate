@@ -18,9 +18,9 @@ from typing import Callable
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
-from order_agent import build_agent
+from order_agent import SETTINGS, build_agent
 
-MAX_SESSIONS = 50  # keep memory bounded; oldest sessions are dropped first
+MAX_SESSIONS = SETTINGS["max_sessions"]  # keep memory bounded; oldest sessions are dropped first
 
 app = BedrockAgentCoreApp()
 _agents: "OrderedDict[str, object]" = OrderedDict()
@@ -43,7 +43,9 @@ def _to_response(result) -> dict:
         {"id": i.id, "name": i.name, "reason": i.reason}
         for i in (getattr(result, "interrupts", None) or [])
     ]
-    return {"reply": str(result), "stop_reason": result.stop_reason, "interrupts": interrupts}
+    # While paused, str(result) is just the raw interrupt list, so send a clear message instead.
+    reply = "Waiting for human approval." if result.stop_reason == "interrupt" else str(result)
+    return {"reply": reply, "stop_reason": result.stop_reason, "interrupts": interrupts}
 
 
 def handle(payload: dict, session_id: str) -> dict:

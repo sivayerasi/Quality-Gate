@@ -22,8 +22,8 @@ class Checks(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     trajectory_mode: Literal["exact", "subsequence"] = "subsequence"
-    min_len: int = Field(default=10, ge=0)
-    max_len: int = Field(default=1500, gt=0)
+    min_len: int | None = Field(default=None, ge=0)  # None = use check_defaults from qg.config.json
+    max_len: int | None = Field(default=None, gt=0)
     json_schema: dict | None = None
 
 
@@ -85,6 +85,14 @@ def _schema_problems(path: Path, raw: dict, err: ValidationError) -> list[str]:
     return problems
 
 
+def length_bounds(test: "TestCase", config: Config) -> tuple[int, int]:
+    """The reply length bounds for a test: its own values, or the defaults from qg.config.json."""
+    d = config.check_defaults
+    lo = test.checks.min_len if test.checks.min_len is not None else d.min_len
+    hi = test.checks.max_len if test.checks.max_len is not None else d.max_len
+    return lo, hi
+
+
 def check_rules(suite: Suite, config: Config, path: Path, *, full_suite: bool = True) -> list[str]:
     """Cross-field rules that the schema alone cannot express. Returns a list of problems."""
     p: list[str] = []
@@ -117,8 +125,9 @@ def check_rules(suite: Suite, config: Config, path: Path, *, full_suite: bool = 
         unknown_fx = [x for x in t.effects if x not in tools]
         if unknown_fx:
             add(t.id, "effects", f"unknown tools {unknown_fx}")
-        if t.checks.min_len > t.checks.max_len:
-            add(t.id, "checks", "min_len is greater than max_len")
+        lo, hi = length_bounds(t, config)
+        if lo > hi:
+            add(t.id, "checks", f"min_len ({lo}) is greater than max_len ({hi})")
         if any(not tag.strip() for tag in t.tags):
             add(t.id, "tags", "tags must not be empty strings")
 

@@ -1,0 +1,7 @@
+{
+  "model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+  "region": "us-east-1",
+  "temperature": 0,
+  "max_sessions": 50,
+  "order_id_pattern": "ORD-\\d{4}"
+}

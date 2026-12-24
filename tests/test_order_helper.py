@@ -125,3 +125,32 @@ def test_session_cache_is_bounded(monkeypatch):
     for i in range(5):
         main.handle({"prompt": "Show my orders"}, f"s{i}")
     assert list(main._agents) == ["s2", "s3", "s4"]
+
+
+def test_paused_reply_is_readable(monkeypatch):
+    monkeypatch.undo()  # use the real _to_response
+    interrupt = SimpleNamespace(id="int-1", name="approve_cancel", reason={"order_id": "ORD-1001"})
+    paused = SimpleNamespace(stop_reason="interrupt", interrupts=[interrupt])
+    out = main._to_response(paused)
+    assert out["reply"] == "Waiting for human approval."
+    assert out["interrupts"] == [{"id": "int-1", "name": "approve_cancel", "reason": {"order_id": "ORD-1001"}}]
+
+
+# --- settings.json must agree with qg.config.json (no drift) --------------
+
+def test_target_settings_match_quality_gate_config():
+    import json
+    from order_agent import SETTINGS
+    qg = json.loads((Path(__file__).resolve().parents[1] / "qg.config.json").read_text())
+    assert SETTINGS["model_id"] == qg["models"]["target"]["model_id"]
+    assert SETTINGS["region"] == qg["region"]
+    assert SETTINGS["order_id_pattern"] == qg["targets"]["order_helper"]["id_pattern"]
+    assert SETTINGS["max_sessions"] >= qg["limits"]["max_tests_per_run"]
+
+
+def test_missing_setting_is_reported(tmp_path):
+    from order_agent import load_settings
+    p = tmp_path / "settings.json"
+    p.write_text('{"model_id": "x"}')
+    with pytest.raises(ValueError, match="missing settings"):
+        load_settings(p)

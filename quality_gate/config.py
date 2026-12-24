@@ -64,6 +64,18 @@ class JudgeConfig(_Strict):
     calibration_min_labels: int = Field(ge=1)
 
 
+class CheckDefaults(_Strict):
+    """Default settings for the rule checks; a test can override them (ADR-013)."""
+    min_len: int = Field(ge=0)
+    max_len: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _order(self) -> "CheckDefaults":
+        if self.min_len > self.max_len:
+            raise ValueError("min_len is greater than max_len")
+        return self
+
+
 class TracesConfig(_Strict):
     poll_seconds: int = Field(gt=0)
     max_wait_seconds: int = Field(gt=0)
@@ -79,6 +91,7 @@ class Config(_Strict):
     limits: Limits
     judge: JudgeConfig
     traces: TracesConfig
+    check_defaults: CheckDefaults
 
     @model_validator(mode="after")
     def _all_categories(self) -> "Config":

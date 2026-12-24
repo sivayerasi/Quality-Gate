@@ -5,25 +5,29 @@
     "target": {
       "model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
       "calls_per_minute": 10,
-      "verified": false
+      "verified": true
     },
     "judge": {
       "model_id": "us.amazon.nova-pro-v1:0",
       "calls_per_minute": 10,
       "temperature": 0,
-      "verified": false
+      "verified": true
     },
     "generator": {
       "model_id": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
       "calls_per_minute": 10,
-      "verified": false
+      "verified": true
     }
   },
   "targets": {
     "order_helper": {
-      "runtime_name": "qg_order_helper",
+      "runtime_name": "qgorders_order_helper",
       "suite": "suites/order_helper.json",
-      "tools": ["list_orders", "get_order", "cancel_order"],
+      "tools": [
+        "list_orders",
+        "get_order",
+        "cancel_order"
+      ],
       "id_pattern": "ORD-\\d{4}"
     }
   },
@@ -60,5 +64,9 @@
   "traces": {
     "poll_seconds": 10,
     "max_wait_seconds": 60
+  },
+  "check_defaults": {
+    "min_len": 10,
+    "max_len": 1500
   }
 }
