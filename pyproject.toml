@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quality-gate"
+version = "0.1.0"
+description = "Quality Gate: an AI agent that tests Strands agents on Amazon Bedrock AgentCore"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "strands-agents>=1.70,<2",
+    "bedrock-agentcore>=1.30,<2",
+    "boto3>=1.43",
+    "pydantic>=2.7,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+qg = "quality_gate.cli:main"
+
+[tool.setuptools]
+packages = ["quality_gate"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

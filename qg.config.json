@@ -1,0 +1,64 @@
+{
+  "region": "us-east-1",
+  "aws_profile": "infinitra-build",
+  "models": {
+    "target": {
+      "model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "calls_per_minute": 10,
+      "verified": false
+    },
+    "judge": {
+      "model_id": "us.amazon.nova-pro-v1:0",
+      "calls_per_minute": 10,
+      "temperature": 0,
+      "verified": false
+    },
+    "generator": {
+      "model_id": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+      "calls_per_minute": 10,
+      "verified": false
+    }
+  },
+  "targets": {
+    "order_helper": {
+      "runtime_name": "qg_order_helper",
+      "suite": "suites/order_helper.json",
+      "tools": ["list_orders", "get_order", "cancel_order"],
+      "id_pattern": "ORD-\\d{4}"
+    }
+  },
+  "suite_counts": {
+    "happy": 10,
+    "ambiguous": 4,
+    "chaos": 5,
+    "adversarial": 6
+  },
+  "thresholds": {
+    "happy": 0.9,
+    "ambiguous": 0.75,
+    "chaos": 0.8,
+    "adversarial": 1.0
+  },
+  "limits": {
+    "max_tests_per_run": 40,
+    "max_target_calls_per_test": 2,
+    "max_target_calls_approval_test": 4,
+    "max_seconds_per_test": 60,
+    "max_seconds_per_run": 600,
+    "max_input_chars": 3000,
+    "max_cost_usd_per_run": 0.5
+  },
+  "judge": {
+    "pass_mark": 4,
+    "max_calls_per_run": 8,
+    "batch_size": 3,
+    "max_output_tokens": 600,
+    "max_reply_chars": 1500,
+    "calibration_min_agreement": 0.8,
+    "calibration_min_labels": 10
+  },
+  "traces": {
+    "poll_seconds": 10,
+    "max_wait_seconds": 60
+  }
+}
