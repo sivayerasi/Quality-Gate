@@ -1,7 +1,7 @@
 # ADR-010: Project Layout and CLI
 
 **Date**: 2026-12-23
-**Status**: Accepted (the command details will be refined in Build)
+**Status**: Accepted (amended 2026-12-23: evidence/, re-run filters; the command details will be refined in Build)
 **Deciders**: sivayerasi (owner)
 **Category**: Boundaries
 **Reversibility**: 🚪🚪 Two-way door
@@ -12,16 +12,17 @@ The instructor needs a one-command live demo, readable code and reports. ADR-001
 ## Decision
 ### Layout
 ```
-quality_gate/   cli.py config.py suite.py generator.py runner.py traces.py rules.py judge.py gate.py report.py
+quality_gate/   cli.py config.py suite.py generator.py runner.py traces.py rules.py judge.py gate.py report.py chaos_token.py redact.py
 targets/order_helper/        AgentCore project for the target
 suites/<target>.json         saved, reviewed test suite (ADR-002)
 runs/<target>/               run history + baseline.json (ADR-008)
 qg.config.json               models, rate limits, thresholds, pass mark, calibration minimum
 iam/qg-runner-policy.json    least-privilege role (ADR-009)
+evidence/                    deployed run reports, one passing and one failing trace, chaos lock proof, teardown.txt (account ids redacted)
 tests/                       unit tests for Quality Gate itself
 docs/                        decisions, explorations
 ```
-The exploration code (`target_agent/`, `qgtarget/`, `spike_*.py`, `run_rules.py`) is kept for reference and will move to `explore/`.
+The exploration code is kept for reference in `explore/`.
 
 ### CLI (`qg`)
 | Command | Purpose |
@@ -31,6 +32,9 @@ The exploration code (`target_agent/`, `qgtarget/`, `spike_*.py`, `run_rules.py`
 | `qg suite show --target T` | Prints the suite as a table for review |
 | `qg calibrate --target T` | The owner marks answers; checks judge agreement ≥ 80% |
 | `qg run --target T` | Runs the gate. Writes `report.json` and `report.md`. Exit code 0 = pass, non-zero = fail or incomplete |
+| `qg run --target T --id ID` / `--tag TAG` / `--category C` | Re-runs a subset (R7.4). A partial run is not a gate result and never changes the baseline |
+| `qg evidence --target T` | Copies the latest reports and traces to `evidence/` with account ids redacted |
+| `qg teardown-check --target T` | Read-only. Run it after the owner has removed the target manually (ADR-009). Confirms no `qg` stack or runtime is left, and writes `evidence/teardown.txt` |
 | `qg baseline set <run_id>` | Marks a known-good run |
 
 The demo command is `qg run --target order_helper`.

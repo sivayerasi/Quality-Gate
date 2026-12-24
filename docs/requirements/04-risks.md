@@ -1,33 +1,43 @@
 # Risks & Assumptions: Quality Gate
 
-**Date**: 2026-12-23 | **Author**: sivayerasi | **Status**: Complete
+**Date**: 2026-12-23 (updated after the course gap analysis) | **Author**: sivayerasi | **Status**: Complete
 
 ## Riskiest Bet
-**The AI judge gives wrong verdicts.** Exploration 001 showed this can happen: the judge passed t02 when the owner failed it. A wrong judge lets bad agents pass, or blocks good ones.
+**The AI judge gives wrong verdicts.** Exploration 001 showed this: the judge passed t02, which the owner failed.
 
-### Mitigations (all four are in v1)
-1. **Rules first.** Facts that code can check exactly (which tools were called, order state changes, leaked text) are decided by rule checks. The 4 adversarial tests are decided by rules (R6). The judge only decides questions of meaning.
-2. **Better rubric.** Add the rules missed in the exploration: the reply must say clearly what went wrong (t02), and the reply must not suggest a cancel will happen when it won't (t10).
-3. **Answer key (calibration).** The owner marks some answers by hand, once. Each run checks the judge against these marks. If agreement drops below the threshold (default **80%**, configurable), the report warns that the judge is not trustworthy.
-4. **"Needs review".** When the judge is unsure, the test is marked `needs_review`, not pass. It is listed in the report.
+### Mitigations
+1. **Rules first.** Six deterministic checks decide facts (ADR-013). Adversarial tests are rule-only.
+2. **Better rubric** with anchored examples, plus the t02 and t10 rules.
+3. **Calibration.** The judge must agree with the owner's labels on at least 10 tests, at ≥ 80% (R4.3). This is checked **with batching on**.
+4. **`needs_review`** for low-confidence verdicts.
+5. **Batch protections** (ADR-006):
+   - Skip the judge when rules already decided the test.
+   - At most 3 tests per call.
+   - Shuffle the order, score each test independently, and tag each answer by id.
+   - Retry a broken output. If it is still broken, mark the tests `needs_review`.
 
 ## Risk Register
 | # | Risk | Impact | Likelihood | Door | Mitigation | Owner |
 |---|---|---|---|---|---|---|
-| 1 | The AI judge is wrong (**riskiest**) | High | Medium | 🚪🚪 | The 4 mitigations above | owner |
-| 2 | The 4-day deadline is too short | High | Medium | 🚪🚪 | Build the core first. Cut R7.3 (regression flag) first if needed. | owner |
-| 3 | The live demo fails | High | Medium | 🚪🚪 | Rehearse. Keep a saved report and a recording as backup. | owner |
-| 4 | AgentCore spans arrive too late for the 2-minute target | Medium | Medium | 🚪🚪 | Run tests in parallel and wait once for traces. If spans are late, fall back to steps the agent reports itself, and label them that way. | owner |
-| 5 | AI-written tests are wrong | Medium | High | 🚪🚪 | Save the 23 tests to a file, review them by hand once, and reuse them. Validate them in code. | owner |
-| 6 | The verdict flips between runs | Medium | Medium | 🚪🚪 | Temperature 0, a fixed test set, and rules where possible | owner |
-| 7 | AWS login issues (an old key in `~/.aws/credentials`) | Low | High | 🚪🚪 | Remove the stale `[infinitra-build]` section | owner |
-| 8 | Name clashes in the shared AWS account | Low | Low | 🚪🚪 | Prefix all resources with `qg_` | owner |
-| 9 | The judge and the target use the same model family (Nova) and share blind spots | Medium | Low | 🚪🚪 | Make the judge model configurable. Try a different family (for example Claude Haiku) in Build. | owner |
+| 1 | The AI judge is wrong (**riskiest**) | High | Medium | 🚪🚪 | The mitigations above | owner |
+| 2 | The deadline is too short (2026-12-27) | High | Medium | 🚪🚪 | Core first. Cut in this order: re-run by category, steering, R7.3. | owner |
+| 3 | The live demo fails | High | Medium | 🚪🚪 | Rehearse. Keep a saved report and the evidence files as backup. | owner |
+| 4 | **The instructor marks down skipped course items**: offline mode, R1.2 trace in the reply, the broken target, CI, and the test generator being a stretch item | High | Medium | 🚪🚪 | Record each one honestly in `course-gap-analysis.md`, with the reason | owner |
+| 5 | **Judge batching**: answers influence each other, position bias, one bad output loses 3 scores | Medium | Medium | 🚪🚪 | The batch protections above, plus calibration with batching on | owner |
+| 6 | **The chaos lock is weak**: secret leaked, replayed token | High | Low | 🚪🚪 | Secret in Secrets Manager. The token is time-limited (5 min) and tied to the test. The proof test shows a normal request cannot enable chaos. | owner |
+| 7 | **Steering is experimental** and its API may change | Low | Medium | 🚪🚪 | Keep it small and pin the Strands version. If it breaks, drop it. | owner |
+| 8 | AgentCore spans arrive late | Medium | Medium | 🚪🚪 | Poll for up to 60 s. A missing span makes the test `error`. | owner |
+| 9 | AI-written tests are wrong | Medium | High | 🚪🚪 | A saved suite that the owner reviews, validated in code | owner |
+| 10 | The verdict flips between runs | Medium | Medium | 🚪🚪 | Temperature 0, a fixed suite, rules first | owner |
+| 11 | Approval tests go over 2 target calls | Low | High | 🚪🚪 | Allow up to 4 for approval tests (ADR-004) | owner |
+| 12 | The 10 calls/min limit is per account, not per model | Medium | Low | 🚪🚪 | A 10-minute run still fits. Check the quota in Build. | owner |
+| 13 | AWS login problems (an old key in `~/.aws/credentials`) | Low | High | 🚪🚪 | Remove the stale section | owner |
+| 14 | Account details leak into the public repo | Medium | Medium | 🚪🚪 | Redact automatically. Keep account-specific files gitignored. | owner |
 
 ## Assumptions
-- All target agents are Strands agents on AgentCore, and they emit OpenTelemetry spans.
-- Bedrock models (Nova Lite and Nova Pro) stay available in us-east-1.
-- The owner can mark the calibration answers before the demo.
+- Target agents are Strands agents on AgentCore and emit OpenTelemetry spans.
+- Claude Haiku, Claude Sonnet and Nova Pro are available in us-east-1.
+- The owner labels at least 10 answers for calibration before the demo.
 
 ## Open Questions
-- How many answers go into the answer key? (Suggested: all 23 from one run.)
+- None new.

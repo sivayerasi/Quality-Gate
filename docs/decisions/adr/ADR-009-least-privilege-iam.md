@@ -1,7 +1,7 @@
 # ADR-009: Least-Privilege IAM Role for Quality Gate
 
 **Date**: 2026-12-23
-**Status**: Accepted
+**Status**: Accepted (amended 2026-12-23: chaos secret)
 **Deciders**: sivayerasi (owner)
 **Category**: Security
 **Reversibility**: 🚪🚪 Two-way door
@@ -19,10 +19,13 @@ The owner's SSO login has AdministratorAccess in a **shared** account (<ACCOUNT_
 | `bedrock-agentcore:InvokeAgentRuntime` | `arn:aws:bedrock-agentcore:us-east-1:<ACCOUNT_ID>:runtime/qg*` |
 | `logs:StartQuery`, `logs:GetQueryResults`, `logs:FilterLogEvents` | `aws/spans` log group (plus the `qg*` runtime log groups) |
 | `bedrock:InvokeModel`, `bedrock:InvokeModelWithResponseStream` | Nova Pro and Claude Sonnet inference profiles and their foundation models only |
+| `secretsmanager:GetSecretValue` | Only the secret `qg/chaos-signing-key` (ADR-012) |
+| `cloudformation:DescribeStacks`, `bedrock-agentcore:ListAgentRuntimes` | Read-only, used by `qg teardown-check` to confirm cleanup |
 
 - No permission to create, delete or modify resources. No access to any non-`qg` runtime.
 - **Deploying targets** (`agentcore deploy`, `remove`) is not done by Quality Gate. The owner does it manually with their own login, after the deploy target confirmation gate.
 - All Quality Gate resources use the `qg` prefix.
+- The **target's** runtime role also gets `secretsmanager:GetSecretValue` on `qg/chaos-signing-key`, so it can verify chaos tokens.
 
 ## Options Considered
 ### Option A: A dedicated limited role (chosen)
@@ -48,7 +51,7 @@ Revisit when CI/CD needs its own identity (D11).
 ---
 
 ## Plain-Language Summary
-**What we decided**: Quality Gate gets its own limited AWS role. It can only ask questions to `qg` agents, read their logs, and use its two AI models.
+**What we decided**: Quality Gate gets its own limited AWS role. It can only ask questions to `qg` agents, read their logs, use its two AI models, and read the one chaos secret.
 **What this means**: Even if Quality Gate has a bug, it cannot break anything in your team's shared account.
 **What this costs**: About 15 minutes of setup, and no money.
 **What we're giving up**: The convenience of using full admin access.

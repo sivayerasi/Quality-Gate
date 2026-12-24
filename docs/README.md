@@ -9,6 +9,7 @@
 | `requirements/04-risks.md` | Risks and backup plans |
 | `requirements/05-decision-backlog.md` | The list of design decisions to make |
 | `requirements/handoff.md` | A 1-page summary of the requirements |
-| `decisions/adr/` | The design decisions (ADR-001 to ADR-010) |
+| `requirements/course-gap-analysis.md` | Course P08 requirements compared with our design: what we meet, what we changed, what we skipped |
+| `decisions/adr/` | The design decisions (ADR-001 to ADR-014) |
 | `decisions/build-readiness.md` | The architecture summary and the 4-day build plan |
 | `explorations/` | Experiment records (Exploration 001) |

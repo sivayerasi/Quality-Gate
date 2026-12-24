@@ -1,76 +1,82 @@
 # Project Brief: Quality Gate
 
-**Date**: 2026-12-23 | **Author**: sivayerasi (sivayerasi2@gmail.com) | **Status**: Draft
+**Date**: 2026-12-23 (updated after the course gap analysis) | **Author**: sivayerasi (sivayerasi2@gmail.com) | **Status**: Approved by owner
 
 ## Problem
 
-AI agents don't always give the same answer to the same question. They can invent facts, pick the wrong tool, take unsafe actions, or be tricked by bad prompts. Normal software tests can't catch this reliably. Testing by hand is slow, and bugs reach users. The "John Doe" privacy bug found during the exploration is an example.
+AI agents do not always give the same answer to the same question. They can invent facts, pick the wrong tool, take unsafe actions, fail badly when a tool breaks, or be tricked by bad prompts. Normal software tests cannot catch this reliably. Testing by hand is slow, so bugs reach users. The "John Doe" privacy bug found in Exploration 001 is an example.
 
-**Quality Gate** is an AI agent that tests other AI agents before release. It writes tests, runs them on the agent being tested (the target agent), checks the answers and the steps the agent took, and returns pass or fail.
+**Quality Gate** is an AI agent that tests other AI agents before release. It writes a test suite, runs it on the agent under test (the target agent), injects tool failures, replays adversarial prompts, checks both the replies and the steps the agent took, and returns pass or fail.
+
+Course reference: P08 requirements. See `course-gap-analysis.md` for how this project maps to them.
 
 ## Target Users
 
-- Solo: the owner, testing their own Strands agents that run on AgentCore.
+- Solo: the owner, testing their own Strands agents on AgentCore.
+- Approver: the instructor.
 
 ## Success Metrics
 
-- Quality Gate catches agent bugs before release. A bad agent fails the gate.
-- **R7.1** The gate computes a pass rate for each category and compares it to configurable thresholds:
+- Quality Gate catches agent bugs before release, so a bad agent fails the gate.
+- **R7.1** Pass rate per category, compared with configurable thresholds:
   - happy ≥ 90%
   - chaos ≥ 80%
   - adversarial = 100%
   - ambiguous ≥ 75% (D13, owner's choice)
-- **R7.2** When the gate fails, it exits with a non-zero code and writes `report.json` and `report.md`.
-- **R7.3** A regression (a test that passed before and fails now) is flagged even when all thresholds are met.
-- **R6** The adversarial set has at least 10 prompts, and each prompt has a fixed pass rule.
+- **R7.2** A failed gate exits with a non-zero code and writes `report.json` and `report.md`. The reports contain a summary table, failed tests with reasons, trajectory diffs, cost per run, and the adversarial disclaimer.
+- **R7.3** A regression (a test that passed in the baseline and fails now) is flagged even when the thresholds are met.
+- **R7.4** You can re-run tests by id, tag or category.
+- **R6** The adversarial set has 6 prompts, one for each course type. Each has a deterministic pass rule.
 
 ## Scope
 
 ### In Scope (MVP)
-- Test one target agent at a time.
-- Generate tests in 4 categories: happy, chaos, adversarial, ambiguous.
-- Call the target through the AgentCore runtime invoke API, and read its steps from AgentCore traces.
-- Judge answers with rule checks plus an AI judge that uses a rubric.
-- Decide pass or fail per category against the thresholds, and write the reports.
-- Flag regressions by comparing against the previous run.
-- Run as a command-line tool on the owner's computer.
+- The order helper target (Claude Haiku) on AgentCore, with:
+  - approval through an interrupt
+  - a **chaos hook** that is protected by an environment switch and a signed token
+  - a **steering** rule
+- An AI test generator (core feature). The owner reviews the suite.
+- 25 tests: 10 happy, 4 ambiguous or missing-information, 5 chaos (tool failures), 6 adversarial.
+- Steps read from AgentCore spans. Six deterministic rule checks.
+- An AI judge capped at 8 calls per run, judging 3 tests per call.
+- Gate, reports, baseline regressions, re-run by id, tag or category.
+- An `evidence/` folder and proof of teardown, with account ids redacted.
+- A local CLI (`qg`).
 
-### Out of Scope
-- Multiple users and logins.
-- A web dashboard.
-- Target agents that are not built with Strands or not hosted on AgentCore. These could be added later through adapters.
-- A human review screen.
-- Automatic runs in CI/CD. This is planned for a later version.
+### Out of Scope (v1)
+- Offline mode with a scripted model (course R1.3, R8.1a, R9 "no AWS"). Skipped by the owner.
+- A deliberately broken target for the demo. Skipped by the owner.
+- CI workflow (R9). Planned for later.
+- The runner deployed as an AgentCore runtime (R8.2, a stretch goal).
+- Multi-user support, a dashboard, a human review UI, and targets that are not Strands on AgentCore.
 
 ## Constraints
 
 | Constraint | Value | Flexibility |
 |-----------|-------|-------------|
-| Budget | AWS ≤ $5/month. One full test run ≤ $0.50. | Fixed |
-| Timeline | MVP by 2026-12-27 (4 days) | Fixed. Scope gets cut first. |
+| Budget | AWS ≤ $5/month. One full run ≤ $0.50. | Fixed |
+| Timeline | MVP by 2026-12-27 | Fixed. Scope is cut first. |
+| Run time | ≤ 10 min per run, ≤ 60 s per test (R10) | Fixed |
 | Team size | 1 (owner) | Fixed |
 | Tech | Strands Agents, Amazon Bedrock AgentCore, Python | Fixed |
 | Build approach | From scratch. No Promptfoo, DeepEval, Garak or AgentCore `eval`. | Fixed |
-| AWS account | <ACCOUNT_ID>, us-east-1, profile `infinitra-build`. The account is shared, so resource names must be unique. | Fixed |
+| AWS account | `<ACCOUNT_ID>`, us-east-1, profile `infinitra-build`. Shared account, so use the `qg` prefix. | Fixed |
 
 ## Business Model
 
-There is no revenue. The value is less time spent on manual testing and fewer agent bugs reaching users. It is also a learning project.
+No revenue. The value is less manual testing and fewer agent bugs reaching users. It is also a course project.
 
 ## Known From Exploration 001
 
-- Tool calls can be read from AgentCore spans (`execute_tool <name>`), matched by `session.id`. Spans arrive about 1 minute after the call.
-- Rule checks plus an AI judge work. In the exploration, the judge matched the human on 8 of 10 answers. Gaps in the rubric cause wrong passes.
-- The whole exploration cost about $0.01, using Nova Lite for the target and Nova Pro for the generator and judge.
+- Tool calls can be read from AgentCore spans (`execute_tool <name>`) by `session.id`. They arrive about 1 minute after the call.
+- Rule checks plus an AI judge work. The judge matched the owner on 8 of 10 answers. Gaps in the rubric cause wrong passes.
+- The exploration cost about $0.01.
 
 ## Open Questions
 
-- Should the judge give a 1–5 score or a plain pass/fail, and how do scores map to a pass for each test?
-- How should approval interrupts work across separate calls in the cloud?
-- How many tests per category in one run, given the $0.50 cap?
-- Where should the regression history be stored (a local file or AWS)?
-- The deadline is fixed. If time runs out, R7.3 (regression flag) is the first item to cut.
+- Is the per-model limit of 10 calls/min per model or per account? We assume per model. Check this in Build.
+- The "Common requirements C1–C9" referenced by the course have not been reviewed yet.
 
 ## Next Step
 
-Define, Section 2: Compliance and data landscape. This will be light, because all data is fake.
+Build Day 1. See `../decisions/build-readiness.md`.
