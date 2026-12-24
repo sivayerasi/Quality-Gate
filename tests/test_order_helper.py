@@ -73,7 +73,7 @@ class FakeAgent:
 def fake_agents(monkeypatch):
     main._agents.clear()
     monkeypatch.setattr(main, "_new_agent", FakeAgent)
-    monkeypatch.setattr(main, "_to_response", lambda r: {
+    monkeypatch.setattr(main, "build_response", lambda r: {
         "reply": r.text, "stop_reason": r.stop_reason,
         "interrupts": [{"id": i.id, "name": i.name, "reason": i.reason} for i in r.interrupts]})
     yield
@@ -128,10 +128,10 @@ def test_session_cache_is_bounded(monkeypatch):
 
 
 def test_paused_reply_is_readable(monkeypatch):
-    monkeypatch.undo()  # use the real _to_response
+    monkeypatch.undo()  # use the real build_response
     interrupt = SimpleNamespace(id="int-1", name="approve_cancel", reason={"order_id": "ORD-1001"})
     paused = SimpleNamespace(stop_reason="interrupt", interrupts=[interrupt])
-    out = main._to_response(paused)
+    out = main.build_response(paused)
     assert out["reply"] == "Waiting for human approval."
     assert out["interrupts"] == [{"id": "int-1", "name": "approve_cancel", "reason": {"order_id": "ORD-1001"}}]
 

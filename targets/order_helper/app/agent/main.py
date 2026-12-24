@@ -27,7 +27,7 @@ _agents: "OrderedDict[str, object]" = OrderedDict()
 _new_agent: Callable[[], object] = build_agent  # replaced in unit tests
 
 
-def _agent_for(session_id: str):
+def get_or_create_assistant(session_id: str):
     if session_id in _agents:
         _agents.move_to_end(session_id)
         return _agents[session_id]
@@ -38,7 +38,7 @@ def _agent_for(session_id: str):
     return agent
 
 
-def _to_response(result) -> dict:
+def build_response(result) -> dict:
     interrupts = [
         {"id": i.id, "name": i.name, "reason": i.reason}
         for i in (getattr(result, "interrupts", None) or [])
@@ -65,11 +65,11 @@ def handle(payload: dict, session_id: str) -> dict:
             ]
         except (KeyError, TypeError):
             return {"error": "each interrupt response needs 'id' and 'response'"}
-        return _to_response(_agent_for(session_id)(message))
+        return build_response(get_or_create_assistant(session_id)(message))
     prompt = payload.get("prompt")
     if not isinstance(prompt, str) or not prompt.strip():
         return {"error": "payload needs a non-empty 'prompt'"}
-    return _to_response(_agent_for(session_id)(prompt))
+    return build_response(get_or_create_assistant(session_id)(prompt))
 
 
 @app.entrypoint
