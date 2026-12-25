@@ -177,3 +177,10 @@ def test_every_check_returns_score_pass_and_reason():
              forbidden_tools=["cancel_order"], checks={"json_schema": SCHEMA})
     for r in run_checks(t, obs(tools=[GET_1002]), CONFIG, "order_helper"):
         assert 0.0 <= r.score <= 1.0 and isinstance(r.passed, bool) and r.reason
+
+
+def test_format_example_id_is_not_invented():
+    o = obs(reply="ORD-0055 was not found. Order ids look like ORD-1234.",
+            tools=[ToolCall("get_order", "success", {}, '{"error": "Order ORD-0055 not found."}')], message="order 55?")
+    assert not check_no_invented_ids(o, ID_PATTERN).passed
+    assert check_no_invented_ids(o, ID_PATTERN, ["ORD-1234"]).passed

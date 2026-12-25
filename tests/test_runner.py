@@ -177,3 +177,13 @@ def test_add_steps_skips_tests_that_already_failed(monkeypatch):
     add_steps_from_logs([ok, bad], None, "g", 0, CONFIG, sleep=lambda s: None)
     assert seen == {"s-ok": 1}
     assert ok.form.model_calls == 1 and "could not call" in bad.form.error
+
+
+def test_waiting_for_the_limiter_does_not_count_as_test_time():
+    clock = FakeClock()
+    limiter = CallsPerMinuteLimiter(2, clock=clock, sleep=clock.sleep)
+    limiter.wait_for_room(2)                     # minute already full
+    agent = FakeAgent(clock=clock, seconds_per_call=3)
+    sent = send_one_test(case(), "s1", agent, limiter, CONFIG, clock)
+    assert clock.now >= 60                       # we did wait about a minute for the limiter
+    assert sent.form.error is None and sent.form.seconds == 3

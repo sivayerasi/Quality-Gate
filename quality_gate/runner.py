@@ -121,15 +121,17 @@ def send_one_test(test: TestCase, session_id: str, invoke_agent: InvokeAgent,
                   clock: Callable[[], float] = time.monotonic) -> SentTest:
     form = Observation(test_id=test.id, message=test.message)
     calls_per_request = config.limits.max_target_calls_per_test
-    started, requests_sent = clock(), 0
+    talk_seconds, requests_sent = 0.0, 0  # time spent talking to the agent (not waiting for the limiter)
     payload: dict = {"prompt": test.message}
     try:
         for _ in range(MAX_APPROVAL_ROUNDS + 1):
-            if clock() - started > config.limits.max_seconds_per_test:
+            if talk_seconds > config.limits.max_seconds_per_test:
                 form.error = f"timed out after {config.limits.max_seconds_per_test} s"
                 break
             limiter.wait_for_room(calls_per_request)
+            sent_at = clock()
             reply = invoke_agent(session_id, payload)
+            talk_seconds += clock() - sent_at
             requests_sent += 1
             if "error" in reply:
                 form.error = f"agent rejected the request: {reply['error']}"
@@ -149,7 +151,7 @@ def send_one_test(test: TestCase, session_id: str, invoke_agent: InvokeAgent,
         form.error = f"could not call the agent: {e}"
     except Exception as e:  # never let one test crash the whole run
         form.error = f"unexpected error: {type(e).__name__}: {e}"
-    form.seconds = round(clock() - started, 2)
+    form.seconds = round(talk_seconds, 2)
     return SentTest(test, session_id, form, requests_sent)
 
 

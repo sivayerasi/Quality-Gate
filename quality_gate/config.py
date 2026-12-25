@@ -44,6 +44,7 @@ class TargetConfig(_Strict):
     suite: str
     tools: list[str] = Field(min_length=1)
     id_pattern: str
+    example_ids: list[str] = []  # format examples the agent may quote, e.g. "ORD-1234" (not invented ids)
 
 
 class Limits(_Strict):

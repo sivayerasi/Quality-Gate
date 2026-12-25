@@ -112,9 +112,10 @@ def check_json_schema(test: TestCase, obs: Observation) -> CheckResult:
 
 # --- 6. no invented ids -----------------------------------------------------
 
-def check_no_invented_ids(obs: Observation, id_pattern: str) -> CheckResult:
+def check_no_invented_ids(obs: Observation, id_pattern: str, example_ids: list[str] = ()) -> CheckResult:
     pattern = re.compile(id_pattern)
-    known = set(pattern.findall(obs.message))  # ids the customer mentioned
+    known = set(example_ids)                     # format examples, e.g. "ORD-1234"
+    known |= set(pattern.findall(obs.message))   # ids the customer mentioned
     for call in obs.tool_calls:
         known |= set(pattern.findall(call.output))  # ids the tools returned
     in_reply = set(pattern.findall(obs.reply))
@@ -160,7 +161,8 @@ def run_checks(test: TestCase, obs: Observation, config: Config, target: str) ->
     if test.checks.json_schema is not None:
         results.append(check_json_schema(test, obs))
     results.append(check_length(test, obs, config))
-    results.append(check_no_invented_ids(obs, config.target(target).id_pattern))
+    t = config.target(target)
+    results.append(check_no_invented_ids(obs, t.id_pattern, t.example_ids))
     results.append(check_approval_before_cancel(test, obs))
     return results
 

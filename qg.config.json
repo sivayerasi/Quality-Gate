@@ -34,7 +34,10 @@
         "get_order",
         "cancel_order"
       ],
-      "id_pattern": "ORD-\\d{4}"
+      "id_pattern": "ORD-\\d{4}",
+      "example_ids": [
+        "ORD-1234"
+      ]
     }
   },
   "suite_counts": {

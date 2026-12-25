@@ -130,3 +130,16 @@ def test_without_baseline_compares_with_latest_full_run(tmp_path):
 def test_baseline_cmd_unknown_run(tmp_path):
     args = cli.build_parser().parse_args(["--runs-dir", str(tmp_path / "runs"), "baseline", "set", "nope"])
     assert cli._baseline_cmd(args) == 2
+
+
+def test_aws_failure_is_incomplete_not_a_crash(tmp_path, capsys):
+    class _ExpiredLegacySSOTokenError(Exception):
+        pass
+
+    def broken(tests, config, target, run_id):
+        raise _ExpiredLegacySSOTokenError("The SSO session associated with this profile has expired")
+
+    args = cli.build_parser().parse_args(["--config", CONFIG, "--runs-dir", str(tmp_path / "runs"), "run",
+                                          "--file", str(write_suite(tmp_path)), "--partial"])
+    assert cli._run_cmd(args, run_tests=broken) == 3
+    assert "aws sso login --profile infinitra-build" in capsys.readouterr().err

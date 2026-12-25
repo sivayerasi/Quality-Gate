@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import history
 from .config import ConfigError, load_config
-from .gate import EXIT_INVALID, EXIT_PASS, TestOutcome, decide_gate
+from .gate import EXIT_INCOMPLETE, EXIT_INVALID, EXIT_PASS, TestOutcome, decide_gate
 from .report import build_report, write_reports
 from .rules import run_checks
 from .suite import SuiteError, load_suite, unreviewed
@@ -85,7 +85,11 @@ def _run_cmd(args: argparse.Namespace, run_tests=None) -> int:
     started_at, t0 = datetime.now(timezone.utc).isoformat(timespec="seconds"), time.monotonic()
     print(f"Running {len(tests)} test(s) against {args.target} ({target.runtime_name}), run {run_id} ...")
 
-    forms = run_tests(tests, config, args.target, run_id)
+    try:
+        forms = run_tests(tests, config, args.target, run_id)
+    except Exception as e:  # e.g. expired AWS login, no network, agent not found
+        print(f"\nINCOMPLETE: could not run the tests: {_explain_aws_error(e, config)}", file=sys.stderr)
+        return EXIT_INCOMPLETE
     outcomes = [TestOutcome(t, f, run_checks(t, f, config, args.target)) for t, f in zip(tests, forms)]
 
     root = Path(args.runs_dir)
@@ -104,6 +108,15 @@ def _run_cmd(args: argparse.Namespace, run_tests=None) -> int:
     print(f"  cost: ${report['cost_usd']['total']:.4f}   time: {run_info['seconds']} s")
     print(f"Reports: {md_path}\n         {json_path}")
     return gate.exit_code
+
+
+def _explain_aws_error(e: Exception, config) -> str:
+    text = f"{type(e).__name__}: {e}"
+    if "SSO" in text or "Token" in type(e).__name__ or "expired" in text.lower():
+        return f"your AWS login has expired. Run: aws sso login --profile {config.aws_profile}"
+    if "NoCredentials" in type(e).__name__:
+        return f"no AWS credentials found. Run: aws sso login --profile {config.aws_profile}"
+    return text
 
 
 # --- qg baseline -------------------------------------------------------------------------

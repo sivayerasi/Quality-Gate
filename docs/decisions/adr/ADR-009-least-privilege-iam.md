@@ -17,7 +17,8 @@ The owner's SSO login has AdministratorAccess in a **shared** account (<ACCOUNT_
 | Action | Resource |
 |---|---|
 | `bedrock-agentcore:InvokeAgentRuntime` | `arn:aws:bedrock-agentcore:us-east-1:<ACCOUNT_ID>:runtime/qg*` |
-| `logs:StartQuery`, `logs:GetQueryResults`, `logs:FilterLogEvents` | `aws/spans` log group (plus the `qg*` runtime log groups) |
+| `logs:FilterLogEvents`, `logs:DescribeLogGroups` | The `qg*` runtime log groups `/aws/bedrock-agentcore/runtimes/qg*` (amended 2026-12-25: spans are there, not in `aws/spans`) |
+| `bedrock-agentcore:ListAgentRuntimes` | Read-only, used to find the runtime ARN by name |
 | `bedrock:InvokeModel`, `bedrock:InvokeModelWithResponseStream` | Nova Pro and Claude Sonnet inference profiles and their foundation models only |
 | `secretsmanager:GetSecretValue` | Only the secret `qg/chaos-signing-key` (ADR-012) |
 | `cloudformation:DescribeStacks`, `bedrock-agentcore:ListAgentRuntimes` | Read-only, used by `qg teardown-check` to confirm cleanup |

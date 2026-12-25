@@ -1,7 +1,7 @@
 # ADR-003: Trace Source — AgentCore Spans Only
 
 **Date**: 2026-12-23
-**Status**: Accepted
+**Status**: Accepted (amended 2026-12-25: log location found in Build)
 **Deciders**: sivayerasi (owner)
 **Category**: Observability
 **Reversibility**: 🚪🚪 Two-way door
@@ -10,7 +10,7 @@
 Rule checks need to know which tools the target agent called, and in what order. Exploration 001 showed that the reply alone does not contain this. AgentCore spans (`execute_tool <name>`, `gen_ai.tool.name`, `session.id`) do contain it, and they arrive about 1 minute after the call. A run must take ≤ 4 minutes (sequential).
 
 ## Decision
-- Quality Gate reads tool calls **only from AgentCore observability spans** (CloudWatch `aws/spans`), matched by a unique `session.id` for each test. The id is at least 33 characters, e.g. `qg-<run_id>-<test_id>-<uuid>`.
+- Quality Gate reads tool calls **only from AgentCore observability spans**, matched by a unique `session.id` for each test. **Correction (Build, Day 2):** the spans with tool inputs and outputs are in the runtime's own log group `/aws/bedrock-agentcore/runtimes/<runtime_name>-<id>-DEFAULT`, not in `aws/spans`. Quality Gate finds that group by the runtime name (`traces.find_agent_log_group`). Model calls are counted from the Strands `chat` spans only, because the AWS botocore recorder writes a duplicate for every call. The id is at least 33 characters, e.g. `qg-<run_id>-<test_id>-<uuid>`.
 - Traces are fetched **after the last test**. Quality Gate polls every 10 seconds for up to **60 seconds**.
 - If no span arrives for a test, the test is marked **`error`**. An error is never counted as a pass. If any test errors, the gate result is "incomplete" (non-zero exit).
 - Target agents need no extra code.
