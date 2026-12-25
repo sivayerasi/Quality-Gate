@@ -22,6 +22,8 @@ class ModelConfig(_Strict):
     calls_per_minute: int = Field(gt=0)
     temperature: float | None = Field(default=None, ge=0, le=1)
     verified: bool = False
+    usd_per_1k_input_tokens: float = Field(ge=0)   # on-demand price, used for the cost per run
+    usd_per_1k_output_tokens: float = Field(ge=0)
 
 
 class Models(_Strict):
