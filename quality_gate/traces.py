@@ -20,7 +20,7 @@ from typing import Callable
 
 from .observation import ToolCall
 
-STRANDS_SCOPE = "strands.telemetry.tracer"
+STRANDS_RECORDER = "strands.telemetry.tracer"
 
 
 @dataclass
@@ -38,7 +38,7 @@ class TraceError(Exception):
 
 # --- parsing (pure functions, easy to unit-test) ----------------------------
 
-def _span(record: dict) -> dict | None:
+def open_log_record(record: dict) -> dict | None:
     """A log record is either {'message': '<json>'} (FilterLogEvents) or {'@message': {...}}."""
     body = record.get("@message", record.get("message"))
     if isinstance(body, str):
@@ -49,16 +49,16 @@ def _span(record: dict) -> dict | None:
     return body if isinstance(body, dict) else None
 
 
-def _event(span: dict, name: str) -> dict:
+def find_event(span: dict, name: str) -> dict:
     for e in span.get("events", []):
         if e.get("name") == name:
             return e.get("attributes", {})
     return {}
 
 
-def _tool_output(span: dict) -> str:
+def read_tool_output(span: dict) -> str:
     """The tool result is in the 'gen_ai.choice' event as '[{"text": "..."}]'."""
-    raw = _event(span, "gen_ai.choice").get("message", "")
+    raw = find_event(span, "gen_ai.choice").get("message", "")
     try:
         parts = json.loads(raw)
         return "".join(p.get("text", "") for p in parts if isinstance(p, dict))
@@ -66,16 +66,16 @@ def _tool_output(span: dict) -> str:
         return raw if isinstance(raw, str) else ""
 
 
-def _tool_input(span: dict) -> dict:
+def read_tool_input(span: dict) -> dict:
     try:
-        value = json.loads(_event(span, "gen_ai.tool.message").get("content", "{}"))
+        value = json.loads(find_event(span, "gen_ai.tool.message").get("content", "{}"))
         return value if isinstance(value, dict) else {}
     except (ValueError, TypeError):
         return {}
 
 
-def parse_spans(records: list[dict]) -> TraceSummary:
-    spans = [s for s in (_span(r) for r in records) if s and s.get("scope", {}).get("name") == STRANDS_SCOPE]
+def summarize_records(records: list[dict]) -> TraceSummary:
+    spans = [s for s in (open_log_record(r) for r in records) if s and s.get("scope", {}).get("name") == STRANDS_RECORDER]
     spans.sort(key=lambda s: s.get("startTimeUnixNano", 0))
     summary = TraceSummary()
     tools_by_call_id: dict[str, tuple[int, ToolCall]] = {}
@@ -91,7 +91,7 @@ def parse_spans(records: list[dict]) -> TraceSummary:
         elif name.startswith("execute_tool"):
             call = ToolCall(name=attrs.get("gen_ai.tool.name") or name.removeprefix("execute_tool ").strip(),
                             status=attrs.get("gen_ai.tool.status"),
-                            input=_tool_input(span), output=_tool_output(span))
+                            input=read_tool_input(span), output=read_tool_output(span))
             call_id = attrs.get("gen_ai.tool.call.id") or f"span-{order}"
             # A paused tool appears twice (paused, then resumed). Keep its first position, latest data.
             first_seen = tools_by_call_id.get(call_id, (order, call))[0]
@@ -103,7 +103,7 @@ def parse_spans(records: list[dict]) -> TraceSummary:
 
 # --- fetching from CloudWatch Logs -------------------------------------------
 
-def find_log_group(logs, runtime_name: str) -> str:
+def find_agent_log_group(logs, runtime_name: str) -> str:
     prefix = f"/aws/bedrock-agentcore/runtimes/{runtime_name}-"
     groups = logs.describe_log_groups(logGroupNamePrefix=prefix).get("logGroups", [])
     matches = sorted(g["logGroupName"] for g in groups if g["logGroupName"].endswith("-DEFAULT"))
@@ -112,7 +112,7 @@ def find_log_group(logs, runtime_name: str) -> str:
     return matches[-1]
 
 
-def fetch_records(logs, log_group: str, session_id: str, start_ms: int) -> list[dict]:
+def fetch_test_records(logs, log_group: str, session_id: str, start_ms: int) -> list[dict]:
     records, kwargs = [], {}
     while True:
         page = logs.filter_log_events(logGroupName=log_group, filterPattern=f'"{session_id}"',
@@ -123,7 +123,7 @@ def fetch_records(logs, log_group: str, session_id: str, start_ms: int) -> list[
         kwargs = {"nextToken": page["nextToken"]}
 
 
-def wait_for_traces(logs, log_group: str, expected: dict[str, int], start_ms: int,
+def wait_for_all_test_logs(logs, log_group: str, expected: dict[str, int], start_ms: int,
                     poll_seconds: int, max_wait_seconds: int,
                     sleep: Callable[[float], None] = time.sleep) -> dict[str, TraceSummary | None]:
     """Poll until every session shows its expected number of agent requests, or time runs out.
@@ -137,7 +137,7 @@ def wait_for_traces(logs, log_group: str, expected: dict[str, int], start_ms: in
         for sid, want in expected.items():
             if results[sid] is not None:
                 continue
-            summary = parse_spans(fetch_records(logs, log_group, sid, start_ms))
+            summary = summarize_records(fetch_test_records(logs, log_group, sid, start_ms))
             if summary.invocations >= want:
                 results[sid] = summary
         if all(v is not None for v in results.values()) or waited >= max_wait_seconds:
