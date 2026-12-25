@@ -36,3 +36,4 @@ targets/*/agentcore/aws-targets.json
 targets/*/agentcore/.cli/
 targets/*/agentcore/.cache/
 targets/*/agentcore/.env.local
+runs/*/*/

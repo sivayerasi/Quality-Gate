@@ -1,15 +1,34 @@
-"""The `qg` command (ADR-010). Day 1: `qg suite validate` and `qg suite show`."""
+"""The `qg` command (ADR-010).
+
+  qg suite validate|show       check or print a test suite
+  qg run                       run the gate against the deployed target
+  qg baseline set <run_id>     mark a known-good run as the baseline
+"""
 from __future__ import annotations
 
 import argparse
 import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
 
+from . import history
 from .config import ConfigError, load_config
+from .gate import EXIT_INVALID, EXIT_PASS, TestOutcome, decide_gate
+from .report import build_report, write_reports
+from .rules import run_checks
 from .suite import SuiteError, load_suite, unreviewed
 
-EXIT_OK = 0
-EXIT_INVALID = 2
+EXIT_OK = EXIT_PASS
 
+
+def _print_unreviewed(suite) -> None:
+    todo = unreviewed(suite)
+    if todo:
+        print(f"WARNING: {len(todo)} test(s) not reviewed yet: {', '.join(todo)}", file=sys.stderr)
+
+
+# --- qg suite -------------------------------------------------------------------
 
 def _suite_cmd(args: argparse.Namespace) -> int:
     try:
@@ -27,15 +46,84 @@ def _suite_cmd(args: argparse.Namespace) -> int:
         for t in suite.tests:
             msg = t.message if len(t.message) <= 60 else t.message[:57] + "..."
             print(f"{t.id:<16} {t.category:<12} {'yes' if t.reviewed else 'NO':<9} {msg}")
-    todo = unreviewed(suite)
-    if todo:
-        print(f"WARNING: {len(todo)} test(s) not reviewed yet: {', '.join(todo)}", file=sys.stderr)
+    _print_unreviewed(suite)
     return EXIT_OK
 
+
+# --- qg run --------------------------------------------------------------------------
+
+def select_tests(tests, ids=None, tags=None, categories=None):
+    """Keep tests matching ANY of the given ids, tags or categories (R7.4). No filters = all tests."""
+    if not (ids or tags or categories):
+        return list(tests)
+    ids, tags, categories = set(ids or []), set(tags or []), set(categories or [])
+    return [t for t in tests if t.id in ids or tags & set(t.tags) or t.category in categories]
+
+
+def _run_cmd(args: argparse.Namespace, run_tests=None) -> int:
+    try:
+        config = load_config(args.config)
+        target = config.target(args.target)
+        path = args.file or target.suite
+        filtered = bool(args.id or args.tag or args.category)
+        suite = load_suite(path, config, full_suite=not (filtered or args.partial))
+    except (ConfigError, SuiteError) as e:
+        print(f"INVALID\n{e}", file=sys.stderr)
+        return EXIT_INVALID
+
+    tests = select_tests(suite.tests, args.id, args.tag, args.category)
+    if not tests:
+        print("INVALID\nno tests match the given --id/--tag/--category", file=sys.stderr)
+        return EXIT_INVALID
+    _print_unreviewed(suite)
+
+    if run_tests is None:
+        from .runner import run_tests_on_agentcore as run_tests
+
+    partial = filtered or args.partial
+    run_id = history.new_run_id()
+    started_at, t0 = datetime.now(timezone.utc).isoformat(timespec="seconds"), time.monotonic()
+    print(f"Running {len(tests)} test(s) against {args.target} ({target.runtime_name}), run {run_id} ...")
+
+    forms = run_tests(tests, config, args.target, run_id)
+    outcomes = [TestOutcome(t, f, run_checks(t, f, config, args.target)) for t, f in zip(tests, forms)]
+
+    root = Path(args.runs_dir)
+    compared_with, baseline = history.comparison_statuses(args.target, run_id, root)
+    gate = decide_gate(outcomes, config, baseline, partial=partial)
+
+    run_info = {"target": args.target, "runtime": target.runtime_name, "target_model": config.models.target.model_id,
+                "run_id": run_id, "started_at": started_at, "seconds": round(time.monotonic() - t0, 1),
+                "suite": str(path), "tests_run": len(tests), "partial": partial, "compared_with": compared_with}
+    report = build_report(gate, outcomes, config, run_info)
+    json_path, md_path = write_reports(report, history.run_dir(args.target, run_id, root))
+
+    print(f"\n{gate.decision}: {gate.summary}")
+    for c in gate.categories:
+        print(f"  {c.category:<12} {c.passed}/{c.total} = {c.rate:.0%} (needs {c.threshold:.0%}) {'ok' if c.ok else 'LOW'}")
+    print(f"  cost: ${report['cost_usd']['total']:.4f}   time: {run_info['seconds']} s")
+    print(f"Reports: {md_path}\n         {json_path}")
+    return gate.exit_code
+
+
+# --- qg baseline -------------------------------------------------------------------------
+
+def _baseline_cmd(args: argparse.Namespace) -> int:
+    try:
+        path = history.set_baseline(args.target, args.run_id, Path(args.runs_dir))
+    except history.HistoryError as e:
+        print(f"INVALID\n{e}", file=sys.stderr)
+        return EXIT_INVALID
+    print(f"Baseline for {args.target} is now run {args.run_id} ({path})")
+    return EXIT_OK
+
+
+# --- parser ------------------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="qg", description="Quality Gate for Strands agents on AgentCore")
     parser.add_argument("--config", default="qg.config.json", help="path to qg.config.json")
+    parser.add_argument("--runs-dir", default=str(history.RUNS_DIR), help="where runs and baselines are kept")
     sub = parser.add_subparsers(dest="command", required=True)
 
     suite = sub.add_parser("suite", help="validate or show a test suite")
@@ -44,6 +132,22 @@ def build_parser() -> argparse.ArgumentParser:
     suite.add_argument("--file", help="suite file (default: the target's suite from config)")
     suite.add_argument("--partial", action="store_true", help="skip the per-category count check")
     suite.set_defaults(func=_suite_cmd)
+
+    run = sub.add_parser("run", help="run the gate against the deployed target")
+    run.add_argument("--target", default="order_helper")
+    run.add_argument("--file", help="suite file (default: the target's suite from config)")
+    run.add_argument("--id", action="append", help="run only this test id (repeatable)")
+    run.add_argument("--tag", action="append", help="run only tests with this tag (repeatable)")
+    run.add_argument("--category", action="append", choices=["happy", "ambiguous", "chaos", "adversarial"],
+                     help="run only this category (repeatable)")
+    run.add_argument("--partial", action="store_true", help="suite is not a full 25-test suite")
+    run.set_defaults(func=_run_cmd)
+
+    base = sub.add_parser("baseline", help="manage the regression baseline")
+    base.add_argument("action", choices=["set"])
+    base.add_argument("run_id")
+    base.add_argument("--target", default="order_helper")
+    base.set_defaults(func=_baseline_cmd)
     return parser
 
 
