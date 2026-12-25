@@ -21,7 +21,7 @@
   },
   "targets": {
     "order_helper": {
-      "runtime_name": "qgorders_order_helper",
+      "runtime_name": "qgorders_default_order_helper",
       "suite": "suites/order_helper.json",
       "tools": [
         "list_orders",
