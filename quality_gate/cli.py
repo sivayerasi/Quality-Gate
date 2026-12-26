@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from datetime import datetime, timezone
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from . import history
 from .config import ConfigError, load_config
-from .gate import EXIT_INCOMPLETE, EXIT_INVALID, EXIT_PASS, TestOutcome, decide_gate
+from .gate import EXIT_FAIL, EXIT_INCOMPLETE, EXIT_INVALID, EXIT_PASS, TestOutcome, decide_gate
 from .report import build_report, write_reports
 from .rules import run_checks
 from .suite import SuiteError, load_suite, unreviewed
@@ -138,6 +139,32 @@ def _explain_aws_error(e: Exception, config) -> str:
     return text
 
 
+# --- qg calibrate ------------------------------------------------------------------------
+
+def _calibrate_cmd(args: argparse.Namespace) -> int:
+    from . import calibration
+    root = Path(args.runs_dir)
+    try:
+        config = load_config(args.config)
+        if args.action == "prepare":
+            n = calibration.prepare_labels(args.target, args.run, Path(args.labels), root)
+            print(f"Wrote {n} answer(s) to {args.labels}. Fill in your_mark (pass/fail) for each.")
+            return EXIT_OK
+        r = calibration.calibrate(Path(args.labels), config.judge.pass_mark, config.judge.calibration_min_labels,
+                                  config.judge.calibration_min_agreement, root)
+    except (ConfigError, history.HistoryError, FileNotFoundError, KeyError, StopIteration) as e:
+        print(f"INVALID\n{type(e).__name__}: {e}", file=sys.stderr)
+        return EXIT_INVALID
+    out = Path(args.labels).with_name("calibration.md")
+    out.write_text(calibration.render_markdown(r))
+    out.with_suffix(".json").write_text(json.dumps({"ok": r.ok, "agreement": round(r.agreement, 4),
+                                                    "labelled": r.labelled, "rows": r.rows}, indent=2))
+    print(f"{'OK' if r.ok else 'NOT OK'}: judge agrees with you on {r.agreed}/{r.labelled} = {r.agreement:.0%} "
+          f"(needs {r.min_agreement:.0%} on at least {r.min_labels})")
+    print(f"Report: {out}")
+    return EXIT_OK if r.ok else EXIT_FAIL
+
+
 # --- qg baseline -------------------------------------------------------------------------
 
 def _baseline_cmd(args: argparse.Namespace) -> int:
@@ -175,6 +202,13 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--partial", action="store_true", help="suite is not a full 25-test suite")
     run.add_argument("--no-judge", action="store_true", help="rules only, no AI judge (e.g. for CI)")
     run.set_defaults(func=_run_cmd)
+
+    cal = sub.add_parser("calibrate", help="check the AI judge against your own marks (R4.3)")
+    cal.add_argument("action", choices=["prepare", "check"])
+    cal.add_argument("--target", default="order_helper")
+    cal.add_argument("--run", action="append", default=[], help="run id to take answers from (repeatable)")
+    cal.add_argument("--labels", default="runs/order_helper/calibration/labels.json", help="labels file")
+    cal.set_defaults(func=_calibrate_cmd)
 
     base = sub.add_parser("baseline", help="manage the regression baseline")
     base.add_argument("action", choices=["set"])
