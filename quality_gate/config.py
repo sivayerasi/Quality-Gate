@@ -89,6 +89,7 @@ class TracesConfig(_Strict):
 class Config(_Strict):
     region: str
     aws_profile: str
+    runner_role_name: str | None = None  # limited IAM role Quality Gate switches to (ADR-009); None = use the profile
     models: Models
     targets: dict[str, TargetConfig] = Field(min_length=1)
     suite_counts: dict[Category, int]

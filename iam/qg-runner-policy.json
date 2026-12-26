@@ -1,0 +1,55 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeOnlyQgRuntimes",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:InvokeAgentRuntime",
+      "Resource": [
+        "arn:aws:bedrock-agentcore:${REGION}:${ACCOUNT_ID}:runtime/qg*",
+        "arn:aws:bedrock-agentcore:${REGION}:${ACCOUNT_ID}:runtime/qg*/*"
+      ]
+    },
+    {
+      "Sid": "FindRuntimesByName",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:ListAgentRuntimes",
+      "Resource": "*"
+    },
+    {
+      "Sid": "FindLogGroups",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "arn:aws:logs:${REGION}:${ACCOUNT_ID}:log-group:*"
+    },
+    {
+      "Sid": "ReadOnlyQgRuntimeLogs",
+      "Effect": "Allow",
+      "Action": "logs:FilterLogEvents",
+      "Resource": "arn:aws:logs:${REGION}:${ACCOUNT_ID}:log-group:/aws/bedrock-agentcore/runtimes/qg*:*"
+    },
+    {
+      "Sid": "JudgeAndTestWriterModelsOnly",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      "Resource": [
+        "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/${JUDGE_MODEL}",
+        "arn:aws:bedrock:${REGION}:${ACCOUNT_ID}:inference-profile/${GENERATOR_MODEL}",
+        "arn:aws:bedrock:*::foundation-model/${JUDGE_FOUNDATION_MODEL}",
+        "arn:aws:bedrock:*::foundation-model/${GENERATOR_FOUNDATION_MODEL}"
+      ]
+    },
+    {
+      "Sid": "ReadOnlyTheChaosSigningKey",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws:secretsmanager:${REGION}:${ACCOUNT_ID}:secret:qg/chaos-signing-key-*"
+    },
+    {
+      "Sid": "TeardownCheckReadOnly",
+      "Effect": "Allow",
+      "Action": "cloudformation:DescribeStacks",
+      "Resource": "arn:aws:cloudformation:${REGION}:${ACCOUNT_ID}:stack/AgentCore-qg*/*"
+    }
+  ]
+}

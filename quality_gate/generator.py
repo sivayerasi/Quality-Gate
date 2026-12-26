@@ -97,12 +97,13 @@ def generate_suite(config: Config, target: str, spec: str, scratch: Path,
 
 
 def make_asker(config: Config) -> Callable[[str], dict]:
-    import boto3
     from strands import Agent
     from strands.models import BedrockModel
 
+    from .aws import get_session
+
     g = config.models.generator
-    session = boto3.Session(profile_name=config.aws_profile, region_name=config.region)
+    session = get_session(config)
     model = BedrockModel(model_id=g.model_id, boto_session=session, temperature=0.3, max_tokens=16000)
 
     def ask(prompt: str) -> dict:

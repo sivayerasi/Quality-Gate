@@ -79,5 +79,6 @@
   "check_defaults": {
     "min_len": 10,
     "max_len": 1500
-  }
+  },
+  "runner_role_name": "qg-runner"
 }

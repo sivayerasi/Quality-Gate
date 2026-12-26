@@ -59,11 +59,12 @@ class CountingOutputEvaluator(OutputEvaluator):
 
 
 def make_evaluator(config: Config, aws_session=None) -> CountingOutputEvaluator:
-    import boto3
     from strands.models import BedrockModel
 
+    from .aws import get_session
+
     j = config.models.judge
-    aws_session = aws_session or boto3.Session(profile_name=config.aws_profile, region_name=config.region)
+    aws_session = aws_session or get_session(config)
     model = BedrockModel(model_id=j.model_id, boto_session=aws_session, temperature=j.temperature or 0,
                          max_tokens=config.judge.max_output_tokens)
     return CountingOutputEvaluator(rubric=RUBRIC, model=model, include_inputs=True, name="qg-judge")

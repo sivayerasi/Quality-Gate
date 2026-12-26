@@ -233,9 +233,9 @@ def add_steps_from_logs(sent: list[SentTest], logs, log_group: str, start_ms: in
 def run_tests_on_agentcore(tests: list[TestCase], config: Config, target: str, run_id: str,
                            aws_session=None) -> list[Observation]:
     """Send the tests to the deployed agent, read the logs, and return the filled-in forms."""
-    import boto3
+    from .aws import get_session
 
-    aws_session = aws_session or boto3.Session(profile_name=config.aws_profile, region_name=config.region)
+    aws_session = aws_session or get_session(config)
     runtime_name = config.target(target).runtime_name
     invoke_agent = make_agentcore_invoker(aws_session, runtime_name, config.limits.max_seconds_per_test)
     limiter = CallsPerMinuteLimiter(config.models.target.calls_per_minute)
