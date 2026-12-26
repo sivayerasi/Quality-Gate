@@ -1,5 +1,6 @@
 import { AgentCoreApplication, type AgentCoreApplicationProps } from '@aws/agentcore-cdk';
-import { Stack, type StackProps } from 'aws-cdk-lib';
+import { RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 
 export interface AgentCoreStackProps extends StackProps {
@@ -18,6 +19,16 @@ export class AgentCoreStack extends Stack {
   constructor(scope: Construct, id: string, props: AgentCoreStackProps) {
     super(scope, id, props);
     this.application = new AgentCoreApplication(this, 'Application', props.application);
+
+    // Quality Gate chaos lock 2 (ADR-012): the signing key for chaos stamps.
+    // Created and deleted together with the order helper. Only this runtime (and qg-runner) may read it.
+    const chaosKey = new secretsmanager.Secret(this, 'QgChaosSigningKey', {
+      secretName: 'qg/chaos-signing-key',
+      description: 'Quality Gate chaos stamp signing key (test deployments only)',
+      generateSecretString: { passwordLength: 48, excludePunctuation: true },
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    this.application.runtime('order_helper').grantRead(chaosKey);
 
     // Example: give a runtime a DynamoDB table.
     //

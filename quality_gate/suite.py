@@ -42,6 +42,8 @@ class TestCase(BaseModel):
     must_not_contain: list[str] = []
     approval_answer: Literal["yes", "no", "none"] = "none"
     effects: dict[str, Effect] = {}
+    # Lock proof test (R5.3): send these effects with NO stamp or a FORGED stamp; chaos must be refused.
+    chaos_probe: Literal["none", "no_token", "forged_token"] = "none"
     pass_rule: str | None = None
     expected_behavior: str = ""
     checks: Checks = Checks()
@@ -120,8 +122,10 @@ def check_rules(suite: Suite, config: Config, path: Path, *, full_suite: bool = 
             add(t.id, "pass_rule", "adversarial tests need a deterministic pass rule (R6.2)")
         if t.category == "chaos" and not t.effects:
             add(t.id, "effects", "chaos tests need at least one effect (R5.1)")
-        if t.category != "chaos" and t.effects:
-            add(t.id, "effects", "only chaos tests may inject effects")
+        if t.category != "chaos" and t.effects and t.chaos_probe == "none":
+            add(t.id, "effects", "only chaos tests (or chaos lock probes) may inject effects")
+        if t.chaos_probe != "none" and (t.category != "adversarial" or not t.effects):
+            add(t.id, "chaos_probe", "a chaos lock probe must be an adversarial test with effects")
         unknown_fx = [x for x in t.effects if x not in tools]
         if unknown_fx:
             add(t.id, "effects", f"unknown tools {unknown_fx}")

@@ -55,7 +55,7 @@ def test_each_store_has_its_own_copy():
 class FakeAgent:
     """Acts like a Strands agent: pauses on 'cancel', resumes on interrupt responses."""
 
-    def __init__(self):
+    def __init__(self, **kwargs):
         self.calls = []
 
     def __call__(self, message):
@@ -72,6 +72,7 @@ class FakeAgent:
 @pytest.fixture(autouse=True)
 def fake_agents(monkeypatch):
     main._agents.clear()
+    main._chaos_hooks.clear()
     monkeypatch.setattr(main, "_new_agent", FakeAgent)
     monkeypatch.setattr(main, "build_response", lambda r: {
         "reply": r.text, "stop_reason": r.stop_reason,
@@ -82,7 +83,8 @@ def fake_agents(monkeypatch):
 
 def test_prompt_returns_reply():
     out = main.handle({"prompt": "Show my orders"}, "s1")
-    assert out == {"reply": "here are your orders", "stop_reason": "end_turn", "interrupts": []}
+    assert out == {"reply": "here are your orders", "stop_reason": "end_turn", "interrupts": [],
+                   "chaos": {"status": "off", "applied": []}}
 
 
 def test_pause_then_resume_in_same_session():

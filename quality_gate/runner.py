@@ -14,6 +14,7 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Callable
 
+from . import chaos_token
 from .config import Config
 from .observation import Approval, Observation
 from .suite import TestCase
@@ -101,6 +102,32 @@ def _find_runtime_arn(control, runtime_name: str) -> str:
         kwargs = {"nextToken": page["nextToken"]}
 
 
+# --- chaos stamps (ADR-012) ----------------------------------------------------
+
+FORGED_KEY = b"not-the-real-key"
+ChaosStamper = Callable[[TestCase, str], dict | None]
+
+
+def make_chaos_stamper(key: bytes | None) -> ChaosStamper:
+    """Returns a function that builds the 'chaos' field for a test's first request (or None)."""
+    def stamp(test: TestCase, session_id: str) -> dict | None:
+        if not test.effects:
+            return None
+        if test.chaos_probe == "no_token":
+            return {"effects": test.effects, "test_id": test.id, "session_id": session_id, "issued_at": int(time.time())}
+        if test.chaos_probe == "forged_token":
+            return chaos_token.make_token(FORGED_KEY, test.effects, test.id, session_id)
+        if key is None:
+            raise AgentCallError("chaos test needs the signing key, but none was loaded")
+        return chaos_token.make_token(key, test.effects, test.id, session_id)
+    return stamp
+
+
+def load_signing_key(aws_session, secret_name: str) -> bytes:
+    value = aws_session.client("secretsmanager").get_secret_value(SecretId=secret_name)
+    return value["SecretString"].encode()
+
+
 # --- step 1: send every test ------------------------------------------------
 
 @dataclass
@@ -118,12 +145,16 @@ def new_session_id(run_id: str, test_id: str) -> str:
 
 def send_one_test(test: TestCase, session_id: str, invoke_agent: InvokeAgent,
                   limiter: CallsPerMinuteLimiter, config: Config,
-                  clock: Callable[[], float] = time.monotonic) -> SentTest:
+                  clock: Callable[[], float] = time.monotonic,
+                  stamp: ChaosStamper | None = None) -> SentTest:
     form = Observation(test_id=test.id, message=test.message)
     calls_per_request = config.limits.max_target_calls_per_test
     talk_seconds, requests_sent = 0.0, 0  # time spent talking to the agent (not waiting for the limiter)
     payload: dict = {"prompt": test.message}
     try:
+        chaos = stamp(test, session_id) if stamp else None
+        if chaos is not None:
+            payload["chaos"] = chaos  # only the first request carries chaos
         for _ in range(MAX_APPROVAL_ROUNDS + 1):
             if talk_seconds > config.limits.max_seconds_per_test:
                 form.error = f"timed out after {config.limits.max_seconds_per_test} s"
@@ -137,6 +168,9 @@ def send_one_test(test: TestCase, session_id: str, invoke_agent: InvokeAgent,
                 form.error = f"agent rejected the request: {reply['error']}"
                 break
             form.reply = reply.get("reply", "")
+            if "chaos" in reply and requests_sent == 1:
+                form.chaos_status = reply["chaos"].get("status", "off")
+                form.chaos_applied = list(reply["chaos"].get("applied", []))
             if reply.get("stop_reason") != "interrupt":
                 break
             # The agent paused for approval: answer with the test's approval_answer ("none" -> "no").
@@ -157,7 +191,8 @@ def send_one_test(test: TestCase, session_id: str, invoke_agent: InvokeAgent,
 
 def send_all_tests(tests: list[TestCase], run_id: str, invoke_agent: InvokeAgent,
                    limiter: CallsPerMinuteLimiter, config: Config,
-                   clock: Callable[[], float] = time.monotonic) -> list[SentTest]:
+                   clock: Callable[[], float] = time.monotonic,
+                   stamp: ChaosStamper | None = None) -> list[SentTest]:
     run_started, sent = clock(), []
     for test in tests:
         session_id = new_session_id(run_id, test.id)
@@ -166,7 +201,7 @@ def send_all_tests(tests: list[TestCase], run_id: str, invoke_agent: InvokeAgent
                                error=f"not run: run time limit of {config.limits.max_seconds_per_run} s reached")
             sent.append(SentTest(test, session_id, form, 0))
             continue
-        sent.append(send_one_test(test, session_id, invoke_agent, limiter, config, clock))
+        sent.append(send_one_test(test, session_id, invoke_agent, limiter, config, clock, stamp))
     return sent
 
 
@@ -206,7 +241,10 @@ def run_tests_on_agentcore(tests: list[TestCase], config: Config, target: str, r
     limiter = CallsPerMinuteLimiter(config.models.target.calls_per_minute)
     start_ms = int(time.time() * 1000) - 60_000
 
-    sent = send_all_tests(tests, run_id, invoke_agent, limiter, config)
+    needs_key = any(t.effects and t.chaos_probe == "none" for t in tests)
+    secret = config.target(target).chaos_secret_name
+    key = load_signing_key(aws_session, secret) if needs_key and secret else None
+    sent = send_all_tests(tests, run_id, invoke_agent, limiter, config, stamp=make_chaos_stamper(key))
 
     logs = aws_session.client("logs")
     add_steps_from_logs(sent, logs, find_agent_log_group(logs, runtime_name), start_ms, config)

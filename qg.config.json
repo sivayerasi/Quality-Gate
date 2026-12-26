@@ -37,7 +37,8 @@
       "id_pattern": "ORD-\\d{4}",
       "example_ids": [
         "ORD-1234"
-      ]
+      ],
+      "chaos_secret_name": "qg/chaos-signing-key"
     }
   },
   "suite_counts": {

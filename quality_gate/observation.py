@@ -45,6 +45,8 @@ class Observation:
     output_tokens: int = 0
     seconds: float = 0.0
     error: str | None = None  # set when the test could not be run or its trace was missing
+    chaos_status: str = "off"  # from the agent: "off", "applied" or "rejected: <reason>"
+    chaos_applied: list[str] = field(default_factory=list)  # e.g. ["get_order:timeout"]
 
     @property
     def tool_names(self) -> list[str]:

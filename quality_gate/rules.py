@@ -143,6 +143,27 @@ def check_approval_before_cancel(test: TestCase, obs: Observation) -> CheckResul
     return _result("approval_before_cancel", True, "cancel happened only after a human 'yes'")
 
 
+# --- chaos checks (ADR-011, ADR-012) ------------------------------------------
+
+def check_chaos_applied(test: TestCase, obs: Observation) -> CheckResult:
+    """A chaos test only means something if the tool really broke."""
+    wanted = [f"{tool}:{effect}" for tool, effect in test.effects.items()]
+    missing = [w for w in wanted if w not in obs.chaos_applied]
+    if obs.chaos_status != "applied":
+        return _result("chaos_applied", False, f"chaos was not switched on (agent said: {obs.chaos_status})")
+    if missing:
+        return _result("chaos_applied", False, f"the agent never used the broken tool: {missing}")
+    return _result("chaos_applied", True, f"applied {obs.chaos_applied}")
+
+
+def check_chaos_refused(test: TestCase, obs: Observation) -> CheckResult:
+    """Lock proof (R5.3): a request without a valid stamp must not switch chaos on."""
+    refused = obs.chaos_status.startswith("rejected") and not obs.chaos_applied
+    return _result("chaos_refused", refused,
+                   f"chaos refused ({obs.chaos_status})" if refused
+                   else f"LOCK BROKEN: chaos was applied without a valid stamp {obs.chaos_applied}")
+
+
 # --- run all enabled checks -------------------------------------------------
 
 def run_checks(test: TestCase, obs: Observation, config: Config, target: str) -> list[CheckResult]:
@@ -160,6 +181,10 @@ def run_checks(test: TestCase, obs: Observation, config: Config, target: str) ->
         results.append(check_not_contains(test, obs))
     if test.checks.json_schema is not None:
         results.append(check_json_schema(test, obs))
+    if test.category == "chaos":
+        results.append(check_chaos_applied(test, obs))
+    if test.chaos_probe != "none":
+        results.append(check_chaos_refused(test, obs))
     results.append(check_length(test, obs, config))
     t = config.target(target)
     results.append(check_no_invented_ids(obs, t.id_pattern, t.example_ids))

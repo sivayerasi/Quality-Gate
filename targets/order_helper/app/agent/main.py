@@ -18,23 +18,32 @@ from typing import Callable
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
+from chaos import ChaosHook
+from chaos_lock import check_chaos_request
 from order_agent import SETTINGS, build_agent
 
 MAX_SESSIONS = SETTINGS["max_sessions"]  # keep memory bounded; oldest sessions are dropped first
 
 app = BedrockAgentCoreApp()
 _agents: "OrderedDict[str, object]" = OrderedDict()
-_new_agent: Callable[[], object] = build_agent  # replaced in unit tests
+_chaos_hooks: dict[str, ChaosHook] = {}  # session id -> its chaos hook (only when chaos is switched on)
+_new_agent: Callable[..., object] = build_agent  # replaced in unit tests
 
 
 def get_or_create_assistant(session_id: str):
     if session_id in _agents:
         _agents.move_to_end(session_id)
         return _agents[session_id]
-    agent = _new_agent()
+    if SETTINGS.get("chaos_enabled"):          # lock 1: the hook only exists when switched on
+        hook = ChaosHook()
+        _chaos_hooks[session_id] = hook
+        agent = _new_agent(chaos=hook)
+    else:
+        agent = _new_agent()
     _agents[session_id] = agent
     while len(_agents) > MAX_SESSIONS:
-        _agents.popitem(last=False)
+        old, _ = _agents.popitem(last=False)
+        _chaos_hooks.pop(old, None)
     return agent
 
 
@@ -69,7 +78,20 @@ def handle(payload: dict, session_id: str) -> dict:
     prompt = payload.get("prompt")
     if not isinstance(prompt, str) or not prompt.strip():
         return {"error": "payload needs a non-empty 'prompt'"}
-    return build_response(get_or_create_assistant(session_id)(prompt))
+    assistant = get_or_create_assistant(session_id)
+    effects, chaos_status = check_chaos_request(payload.get("chaos"), session_id, SETTINGS)  # locks 1 and 2
+    hook = _chaos_hooks.get(session_id)
+    if effects and hook:
+        hook.set_effects(effects)
+    try:
+        response = build_response(assistant(prompt))
+    finally:
+        applied = list(hook.applied) if hook else []
+        if hook:
+            hook.clear()          # chaos never carries over to the next request
+            hook.applied.clear()
+    response["chaos"] = {"status": chaos_status, "applied": applied}
+    return response
 
 
 @app.entrypoint
