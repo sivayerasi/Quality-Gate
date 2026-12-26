@@ -38,7 +38,8 @@
       "example_ids": [
         "ORD-1234"
       ],
-      "chaos_secret_name": "qg/chaos-signing-key"
+      "chaos_secret_name": "qg/chaos-signing-key",
+      "spec": "targets/order_helper/SPEC.md"
     }
   },
   "suite_counts": {

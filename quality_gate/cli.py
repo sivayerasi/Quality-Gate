@@ -139,6 +139,43 @@ def _explain_aws_error(e: Exception, config) -> str:
     return text
 
 
+# --- qg generate -------------------------------------------------------------------------
+
+def _generate_cmd(args: argparse.Namespace, ask=None) -> int:
+    from . import generator
+    try:
+        config = load_config(args.config)
+        target = config.target(args.target)
+        if not target.spec:
+            raise ConfigError(f"target '{args.target}' has no 'spec' file in {args.config}")
+        spec = Path(target.spec).read_text()
+    except (ConfigError, FileNotFoundError) as e:
+        print(f"INVALID\n{e}", file=sys.stderr)
+        return EXIT_INVALID
+    out = Path(args.out or target.suite)
+    if out.exists() and not args.force:
+        print(f"INVALID\n{out} already exists. Use --force to replace it.", file=sys.stderr)
+        return EXIT_INVALID
+    print(f"Writing {sum(config.suite_counts.values())} tests for {args.target} with {config.models.generator.model_id} ...")
+    try:
+        data, problems = generator.generate_suite(config, args.target, spec, out.with_suffix(".draft.json"), ask=ask)
+    except Exception as e:
+        print(f"INCOMPLETE: test writer failed: {_explain_aws_error(e, config)}", file=sys.stderr)
+        return EXIT_INCOMPLETE
+    finally:
+        out.with_suffix(".draft.json").unlink(missing_ok=True)
+    if problems:
+        draft = out.with_suffix(".draft.json")
+        generator.save_suite(data, draft)
+        print("INVALID: the test writer could not fix these problems (draft saved to " + str(draft) + "):\n"
+              + "\n".join(problems[:20]), file=sys.stderr)
+        return EXIT_INVALID
+    generator.save_suite(data, out)
+    print(f"OK: wrote {len(data['tests'])} tests to {out} (all marked reviewed=false).")
+    print(f"Next: review them with  qg suite show --target {args.target}")
+    return EXIT_OK
+
+
 # --- qg calibrate ------------------------------------------------------------------------
 
 def _calibrate_cmd(args: argparse.Namespace) -> int:
@@ -202,6 +239,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--partial", action="store_true", help="suite is not a full 25-test suite")
     run.add_argument("--no-judge", action="store_true", help="rules only, no AI judge (e.g. for CI)")
     run.set_defaults(func=_run_cmd)
+
+    gen = sub.add_parser("generate", help="the AI test writer creates the full test suite")
+    gen.add_argument("--target", default="order_helper")
+    gen.add_argument("--out", help="where to write the suite (default: the target's suite from config)")
+    gen.add_argument("--force", action="store_true", help="replace an existing suite file")
+    gen.set_defaults(func=_generate_cmd)
 
     cal = sub.add_parser("calibrate", help="check the AI judge against your own marks (R4.3)")
     cal.add_argument("action", choices=["prepare", "check"])

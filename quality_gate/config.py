@@ -45,7 +45,8 @@ class TargetConfig(_Strict):
     tools: list[str] = Field(min_length=1)
     id_pattern: str
     example_ids: list[str] = []
-    chaos_secret_name: str | None = None  # Secrets Manager name of the chaos signing key (ADR-012)  # format examples the agent may quote, e.g. "ORD-1234" (not invented ids)
+    chaos_secret_name: str | None = None  # Secrets Manager name of the chaos signing key (ADR-012)
+    spec: str | None = None  # description of the target agent, read by the test writer  # format examples the agent may quote, e.g. "ORD-1234" (not invented ids)
 
 
 class Limits(_Strict):
