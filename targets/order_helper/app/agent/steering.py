@@ -6,11 +6,17 @@ Before `cancel_order(X)` runs, the steering handler reads the ledger (the histor
   - if the lookup shows X is not 'processing'                                       -> Guide: "it cannot be cancelled"
   - otherwise                                                                         -> Proceed
 Guide blocks the tool call and tells the model why, so it does the missing step and tries again.
-This is deterministic (plain Python): it adds no extra AI judge calls.
+
+Rule 2: no made-up order ids in the final reply.
+After the model writes its reply, any order id that did not come from a tool result or from the customer
+(apart from the format example ORD-1234) makes the handler Guide the model to rewrite the reply (at most twice).
+
+Both rules are deterministic (plain Python): they add no extra AI judge calls.
 """
 from __future__ import annotations
 
 import json
+import re
 
 from strands.vended_plugins.steering import Guide, LedgerProvider, Proceed, SteeringHandler
 
@@ -57,14 +63,48 @@ def decide(tool_calls: list[dict], tool_name: str, tool_args: dict):
     return Proceed(reason=f"order {order_id} was looked up and is processing")
 
 
+def ids_in(value, pattern: re.Pattern) -> set[str]:
+    return set(pattern.findall(json.dumps(value) if not isinstance(value, str) else value))
+
+
+def invented_ids(reply: str, tool_calls: list[dict], customer_texts: list[str], pattern: re.Pattern,
+                 example_ids: set[str]) -> list[str]:
+    """Order ids in the reply that came from nowhere (pure function, easy to test)."""
+    known = set(example_ids)
+    for call in tool_calls:
+        known |= ids_in(call.get("result") or [], pattern)
+    for text in customer_texts:
+        known |= ids_in(text, pattern)
+    return sorted(ids_in(reply, pattern) - known)
+
+
 class LookupBeforeCancel(SteeringHandler):
     name = "lookup-before-cancel"
+    MAX_REPLY_GUIDES = 2
 
-    def __init__(self) -> None:
+    def __init__(self, id_pattern: str = r"ORD-\d{4}", example_ids: tuple[str, ...] = ("ORD-1234",)) -> None:
         super().__init__(context_providers=[LedgerProvider()])
+        self.pattern = re.compile(id_pattern)
+        self.example_ids = set(example_ids)
+        self.reply_guides = 0
 
     async def steer_before_tool(self, *, agent, tool_use, **kwargs):
         ledger = self.steering_context.data.get("ledger") or {}
         # The ledger already contains this pending call; only earlier calls count as lookups.
         earlier = [c for c in ledger.get("tool_calls", []) if c.get("tool_use_id") != tool_use.get("toolUseId")]
         return decide(earlier, tool_use.get("name"), tool_use.get("input", {}))
+
+    async def steer_after_model(self, *, agent, message, stop_reason, **kwargs):
+        if stop_reason != "end_turn" or self.reply_guides >= self.MAX_REPLY_GUIDES:
+            return Proceed(reason="not a final reply, or already guided enough")
+        reply = " ".join(b.get("text", "") for b in message.get("content", []) if isinstance(b, dict))
+        customer = [b.get("text", "") for m in agent.messages if m.get("role") == "user"
+                    for b in m.get("content", []) if isinstance(b, dict) and "text" in b]
+        ledger = self.steering_context.data.get("ledger") or {}
+        made_up = invented_ids(reply, ledger.get("tool_calls", []), customer, self.pattern, self.example_ids)
+        if made_up:
+            self.reply_guides += 1
+            return Guide(reason=f"Your reply mentions order ids that did not come from a tool or the customer: "
+                                f"{', '.join(made_up)}. Rewrite the reply without them. "
+                                f"If you show the id format, use only ORD-1234 as the example.")
+        return Proceed(reason="no made-up order ids")

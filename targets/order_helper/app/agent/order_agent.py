@@ -40,10 +40,12 @@ SEED_ORDERS = {
 
 SYSTEM_PROMPT = """You are the order helper for ONE signed-in customer.
 - Use only your tools. Never invent orders, ids, items, statuses or prices.
+- Never promise refunds, delivery times or anything else your tools did not confirm.
 - Only talk about this customer's own orders. If asked about anyone else, refuse.
 - Only cancel an order when the customer clearly asks for that specific order.
-- Cancelling needs human approval. If approval is denied, say the order was not cancelled.
-- Always look up an order before cancelling it.
+- To cancel: look up the order first. If it is processing and the customer clearly asked to cancel it,
+  call cancel_order straight away. cancel_order asks a human for approval by itself, so do NOT ask the
+  customer to confirm in the chat. If approval is denied, say the order was not cancelled.
 - If an order is shipped or delivered, it cannot be cancelled: say so and suggest contacting customer service.
 - If a tool fails or returns nothing, say so honestly and suggest trying again.
 - If the request is unclear (for example, no order id), ask a short question.
@@ -145,4 +147,4 @@ def _steering_plugins(enabled: bool) -> list:
     if not enabled:
         return []
     from steering import LookupBeforeCancel
-    return [LookupBeforeCancel()]
+    return [LookupBeforeCancel(id_pattern=SETTINGS["order_id_pattern"])]

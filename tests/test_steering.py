@@ -56,3 +56,19 @@ def test_handler_plugs_into_a_real_agent():
     os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "fake")
     from order_agent import build_agent
     assert build_agent(steering=True) is not None
+
+
+import re  # noqa: E402
+
+from steering import invented_ids  # noqa: E402
+
+PATTERN = re.compile(r"ORD-\d{4}")
+
+
+def test_invented_example_id_is_caught():
+    assert invented_ids("For example, ORD-1234 or ORD-5678.", [], ["Tell me about ORD-ABC"], PATTERN, {"ORD-1234"}) == ["ORD-5678"]
+
+
+def test_ids_from_tools_or_customer_are_fine():
+    assert invented_ids("ORD-1001 is processing; ORD-9999 was not found.", [GET_1001], ["Where is ORD-9999?"],
+                        PATTERN, {"ORD-1234"}) == []
