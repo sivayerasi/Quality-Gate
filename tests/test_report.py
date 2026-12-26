@@ -95,8 +95,8 @@ def test_markdown_shows_decision_table_failures_and_disclaimer():
 
 
 def test_markdown_marks_borderline():
-    md = render_markdown(make_report([outcome(judge=JudgeVerdict(3, "a bit unclear"))]))
-    assert "(borderline)" in md and "judge score 3/5" in md
+    md = render_markdown(make_report([outcome(judge=JudgeVerdict(0.5, "a bit unclear"))]))
+    assert "(borderline)" in md and "judge score 0.50" in md
 
 
 def test_write_reports(tmp_path):

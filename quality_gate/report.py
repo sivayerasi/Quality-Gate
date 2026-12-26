@@ -102,6 +102,7 @@ def render_markdown(report: dict) -> str:
         f"- **Target:** {r.get('target')} (model `{r.get('target_model')}`)",
         f"- **Run:** {r.get('run_id')} | {r.get('started_at')} | {r.get('seconds', 0):.0f} s",
         f"- **Summary:** {report['summary']}",
+        f"- **Judge:** {r.get('judge', '-')} (model `{r.get('judge_model', '-')}`)",
         f"- **Cost:** ${c['total']:.4f} (target ${c['target']:.4f}, judge ${c['judge']:.4f}; "
         f"limit ${c['limit']:.2f}{' — OVER LIMIT' if c['over_limit'] else ''})",
         "",

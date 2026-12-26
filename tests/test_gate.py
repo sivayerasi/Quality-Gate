@@ -34,30 +34,32 @@ def full_run(fail_happy=0, fail_adv=0, error=False):
 # --- one test ----------------------------------------------------------------
 
 def test_all_checks_pass_no_judge_is_pass():
-    assert decide_test_status(outcome(), 4).status == PASS
+    assert decide_test_status(outcome(), 0.75).status == PASS
 
 
 def test_failed_check_is_fail_with_reason():
-    o = decide_test_status(outcome(checks=[OK, BAD]), 4)
+    o = decide_test_status(outcome(checks=[OK, BAD]), 0.75)
     assert o.status == FAIL and o.reasons == ["tool_not_called: forbidden tools called: ['cancel_order']"]
 
 
 def test_error_wins_over_everything():
-    assert decide_test_status(outcome(checks=[BAD], error="timed out"), 4).status == ERROR
+    assert decide_test_status(outcome(checks=[BAD], error="timed out"), 0.75).status == ERROR
 
 
 def test_rules_fail_even_if_judge_likes_it():
-    assert decide_test_status(outcome(checks=[BAD], judge=JudgeVerdict(5, "great")), 4).status == FAIL
+    assert decide_test_status(outcome(checks=[BAD], judge=JudgeVerdict(1.0, "great")), 0.75).status == FAIL
 
 
-def test_judge_score_4_passes_3_is_borderline_fail():
-    assert decide_test_status(outcome(judge=JudgeVerdict(4, "good")), 4).status == PASS
-    o = decide_test_status(outcome(judge=JudgeVerdict(3, "unclear")), 4)
+def test_judge_075_passes_05_is_borderline_fail_below_is_plain_fail():
+    assert decide_test_status(outcome(judge=JudgeVerdict(0.75, "good")), 0.75).status == PASS
+    o = decide_test_status(outcome(judge=JudgeVerdict(0.5, "unclear")), 0.75, 0.5)
     assert o.status == FAIL and o.borderline
+    o = decide_test_status(outcome(judge=JudgeVerdict(0.25, "wrong")), 0.75, 0.5)
+    assert o.status == FAIL and not o.borderline
 
 
 def test_unsure_judge_is_needs_review():
-    assert decide_test_status(outcome(judge=JudgeVerdict(5, "?", confident=False)), 4).status == NEEDS_REVIEW
+    assert decide_test_status(outcome(judge=JudgeVerdict(1.0, "?", confident=False)), 0.75).status == NEEDS_REVIEW
 
 
 # --- pass rates -----------------------------------------------------------------
@@ -65,7 +67,7 @@ def test_unsure_judge_is_needs_review():
 def test_pass_rates_per_category():
     outs = full_run(fail_happy=1)
     for o in outs:
-        decide_test_status(o, 4)
+        decide_test_status(o, 0.75)
     happy = next(c for c in category_pass_rates(outs, CONFIG) if c.category == "happy")
     assert (happy.passed, happy.total, happy.rate, happy.ok) == (9, 10, 0.9, True)
 
@@ -112,7 +114,7 @@ def test_regression_flagged_even_when_gate_passes():
 
 
 def test_test_failing_in_baseline_is_not_a_regression():
-    outs = [decide_test_status(outcome(checks=[BAD]), 4)]
+    outs = [decide_test_status(outcome(checks=[BAD]), 0.75)]
     assert find_regressions(outs, {"happy-01": FAIL}) == []
 
 

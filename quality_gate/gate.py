@@ -24,7 +24,7 @@ EXIT_PASS, EXIT_FAIL, EXIT_INVALID, EXIT_INCOMPLETE = 0, 1, 2, 3
 class JudgeVerdict:
     """The AI judge's grade for one test (filled in on Day 3)."""
 
-    score: int            # 1-5
+    score: float          # 0.0-1.0 (Strands Evals OutputEvaluator)
     reason: str
     confident: bool = True
 
@@ -44,7 +44,7 @@ class TestOutcome:
 
 # --- 1. one test -------------------------------------------------------------
 
-def decide_test_status(outcome: TestOutcome, pass_mark: int) -> TestOutcome:
+def decide_test_status(outcome: TestOutcome, pass_mark: float, borderline_from: float = 0.5) -> TestOutcome:
     """Rules first, then the judge (ADR-006)."""
     failed = [c for c in outcome.checks if not c.passed]
     if outcome.observation.error:
@@ -59,8 +59,8 @@ def decide_test_status(outcome: TestOutcome, pass_mark: int) -> TestOutcome:
         outcome.status = PASS
     else:
         outcome.status = FAIL
-        outcome.borderline = outcome.judge.score == pass_mark - 1
-        outcome.reasons = [f"judge score {outcome.judge.score}/5: {outcome.judge.reason}"]
+        outcome.borderline = outcome.judge.score >= borderline_from
+        outcome.reasons = [f"judge score {outcome.judge.score:.2f}: {outcome.judge.reason}"]
     return outcome
 
 
@@ -124,7 +124,7 @@ def decide_gate(outcomes: list[TestOutcome], config: Config, baseline_status: di
                 partial: bool = False) -> GateResult:
     for o in outcomes:
         if not o.status:
-            decide_test_status(o, config.judge.pass_mark)
+            decide_test_status(o, config.judge.pass_mark, config.judge.borderline_from)
 
     cats = category_pass_rates(outcomes, config)
     regressions = find_regressions(outcomes, baseline_status)

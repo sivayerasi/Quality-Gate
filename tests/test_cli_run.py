@@ -40,10 +40,15 @@ def fake_runner(bad_ids=()):
     return run
 
 
+def no_judge(outcomes, config, wait_for_room=None):
+    from quality_gate.judge import JudgeRun
+    return JudgeRun()
+
+
 def run(tmp_path, *extra, bad_ids=()):
     args = cli.build_parser().parse_args(["--config", CONFIG, "--runs-dir", str(tmp_path / "runs"), "run",
                                           "--file", str(write_suite(tmp_path)), *extra])
-    return cli._run_cmd(args, run_tests=fake_runner(bad_ids))
+    return cli._run_cmd(args, run_tests=fake_runner(bad_ids), judge=no_judge)
 
 
 def latest_report(tmp_path) -> dict:
@@ -141,5 +146,5 @@ def test_aws_failure_is_incomplete_not_a_crash(tmp_path, capsys):
 
     args = cli.build_parser().parse_args(["--config", CONFIG, "--runs-dir", str(tmp_path / "runs"), "run",
                                           "--file", str(write_suite(tmp_path)), "--partial"])
-    assert cli._run_cmd(args, run_tests=broken) == 3
+    assert cli._run_cmd(args, run_tests=broken, judge=no_judge) == 3
     assert "aws sso login --profile infinitra-build" in capsys.readouterr().err

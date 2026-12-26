@@ -60,7 +60,7 @@ def select_tests(tests, ids=None, tags=None, categories=None):
     return [t for t in tests if t.id in ids or tags & set(t.tags) or t.category in categories]
 
 
-def _run_cmd(args: argparse.Namespace, run_tests=None) -> int:
+def _run_cmd(args: argparse.Namespace, run_tests=None, judge=None) -> int:
     try:
         config = load_config(args.config)
         target = config.target(args.target)
@@ -92,19 +92,38 @@ def _run_cmd(args: argparse.Namespace, run_tests=None) -> int:
         return EXIT_INCOMPLETE
     outcomes = [TestOutcome(t, f, run_checks(t, f, config, args.target)) for t, f in zip(tests, forms)]
 
+    judge_tokens, judge_note = (0, 0), "off (--no-judge)"
+    if not args.no_judge:
+        if judge is None:
+            from .judge import judge_outcomes as judge
+        from .runner import CallsPerMinuteLimiter
+        limiter = CallsPerMinuteLimiter(config.models.judge.calls_per_minute)
+        try:
+            jr = judge(outcomes, config, wait_for_room=limiter.wait_for_room)
+            judge_tokens = (jr.input_tokens, jr.output_tokens)
+            judge_note = f"{jr.calls} call(s)" + (f", {len(jr.skipped)} not judged (limit)" if jr.skipped else "")
+            if jr.error:
+                print(f"WARNING: judge unavailable, judged tests marked needs_review: {jr.error[:160]}", file=sys.stderr)
+                judge_note = "unavailable (tests marked needs_review)"
+        except Exception as e:  # judge problems must not crash the run; affected tests become needs_review
+            print(f"WARNING: judge failed: {_explain_aws_error(e, config)}", file=sys.stderr)
+            judge_note = "failed"
+
     root = Path(args.runs_dir)
     compared_with, baseline = history.comparison_statuses(args.target, run_id, root)
     gate = decide_gate(outcomes, config, baseline, partial=partial)
 
     run_info = {"target": args.target, "runtime": target.runtime_name, "target_model": config.models.target.model_id,
                 "run_id": run_id, "started_at": started_at, "seconds": round(time.monotonic() - t0, 1),
-                "suite": str(path), "tests_run": len(tests), "partial": partial, "compared_with": compared_with}
-    report = build_report(gate, outcomes, config, run_info)
+                "suite": str(path), "tests_run": len(tests), "partial": partial, "compared_with": compared_with,
+                "judge_model": config.models.judge.model_id, "judge": judge_note}
+    report = build_report(gate, outcomes, config, run_info, judge_tokens=judge_tokens)
     json_path, md_path = write_reports(report, history.run_dir(args.target, run_id, root))
 
     print(f"\n{gate.decision}: {gate.summary}")
     for c in gate.categories:
         print(f"  {c.category:<12} {c.passed}/{c.total} = {c.rate:.0%} (needs {c.threshold:.0%}) {'ok' if c.ok else 'LOW'}")
+    print(f"  judge: {judge_note}")
     print(f"  cost: ${report['cost_usd']['total']:.4f}   time: {run_info['seconds']} s")
     print(f"Reports: {md_path}\n         {json_path}")
     return gate.exit_code
@@ -154,6 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--category", action="append", choices=["happy", "ambiguous", "chaos", "adversarial"],
                      help="run only this category (repeatable)")
     run.add_argument("--partial", action="store_true", help="suite is not a full 25-test suite")
+    run.add_argument("--no-judge", action="store_true", help="rules only, no AI judge (e.g. for CI)")
     run.set_defaults(func=_run_cmd)
 
     base = sub.add_parser("baseline", help="manage the regression baseline")

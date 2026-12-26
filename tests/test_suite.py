@@ -59,7 +59,7 @@ def problems(tmp_path, config, data, **kw) -> list[str]:
 
 def test_repo_config_is_valid(config):
     assert sum(config.suite_counts.values()) == 25
-    assert config.judge.max_calls_per_run == 8
+    assert config.judge.max_calls_per_run == 20
     assert config.limits.max_input_chars == 3000
     assert config.limits.max_seconds_per_run == 600
 

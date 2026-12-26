@@ -11,7 +11,7 @@
     },
     "judge": {
       "model_id": "us.amazon.nova-pro-v1:0",
-      "calls_per_minute": 10,
+      "calls_per_minute": 20,
       "temperature": 0,
       "verified": true,
       "usd_per_1k_input_tokens": 0.0008,
@@ -63,13 +63,13 @@
     "max_cost_usd_per_run": 0.5
   },
   "judge": {
-    "pass_mark": 4,
-    "max_calls_per_run": 8,
-    "batch_size": 3,
+    "pass_mark": 0.75,
+    "max_calls_per_run": 20,
     "max_output_tokens": 600,
     "max_reply_chars": 1500,
     "calibration_min_agreement": 0.8,
-    "calibration_min_labels": 10
+    "calibration_min_labels": 10,
+    "borderline_from": 0.5
   },
   "traces": {
     "poll_seconds": 10,

@@ -59,9 +59,9 @@ class Limits(_Strict):
 
 
 class JudgeConfig(_Strict):
-    pass_mark: int = Field(ge=1, le=5)
-    max_calls_per_run: int = Field(ge=0)
-    batch_size: int = Field(ge=1)
+    pass_mark: float = Field(ge=0, le=1)        # judge score (0-1) needed to pass
+    borderline_from: float = Field(ge=0, le=1)  # scores from here up to pass_mark are "borderline" fails
+    max_calls_per_run: int = Field(ge=0)        # one call per judged test (ADR-006)
     max_output_tokens: int = Field(gt=0)
     max_reply_chars: int = Field(gt=0)
     calibration_min_agreement: float = Field(ge=0, le=1)
