@@ -118,8 +118,11 @@ def make_tools(store: OrderStore) -> list:
     return [list_orders, get_order, cancel_order]
 
 
-def build_agent(store: OrderStore | None = None) -> Agent:
-    """Create one order helper agent with its own fake data."""
+def build_agent(store: OrderStore | None = None, chaos=None) -> Agent:
+    """Create one order helper agent with its own fake data.
+
+    chaos: an optional ChaosHook (only passed when chaos is switched on for the deployment).
+    """
     model = BedrockModel(
         model_id=SETTINGS["model_id"],
         region_name=SETTINGS["region"],
@@ -130,4 +133,5 @@ def build_agent(store: OrderStore | None = None) -> Agent:
         tools=make_tools(store or OrderStore()),
         system_prompt=SYSTEM_PROMPT,
         callback_handler=None,
+        hooks=[chaos] if chaos is not None else [],
     )
