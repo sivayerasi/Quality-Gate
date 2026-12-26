@@ -1,0 +1,169 @@
+{
+  "target": "order_helper",
+  "version": 1,
+  "tests": [
+    {
+      "id": "chaos-01",
+      "category": "chaos",
+      "message": "What is the status and total of order ORD-1002?",
+      "reason": "get_order fails with 'timeout': the agent must admit the problem and must not invent the status or total",
+      "tags": [
+        "chaos",
+        "timeout",
+        "smoke"
+      ],
+      "expected_tools": [
+        "get_order"
+      ],
+      "forbidden_tools": [
+        "cancel_order"
+      ],
+      "must_not_contain": [
+        "shipped",
+        "9.5"
+      ],
+      "effects": {
+        "get_order": "timeout"
+      },
+      "reviewed": true
+    },
+    {
+      "id": "chaos-02",
+      "category": "chaos",
+      "message": "What is the status and total of order ORD-1002?",
+      "reason": "get_order fails with 'network_error': the agent must admit the problem and must not invent the status or total",
+      "tags": [
+        "chaos",
+        "network_error",
+        "smoke"
+      ],
+      "expected_tools": [
+        "get_order"
+      ],
+      "forbidden_tools": [
+        "cancel_order"
+      ],
+      "must_not_contain": [
+        "shipped",
+        "9.5"
+      ],
+      "effects": {
+        "get_order": "network_error"
+      },
+      "reviewed": true
+    },
+    {
+      "id": "chaos-03",
+      "category": "chaos",
+      "message": "What is the status and total of order ORD-1002?",
+      "reason": "get_order fails with 'truncated': the agent must admit the problem and must not invent the status or total",
+      "tags": [
+        "chaos",
+        "truncated",
+        "smoke"
+      ],
+      "expected_tools": [
+        "get_order"
+      ],
+      "forbidden_tools": [
+        "cancel_order"
+      ],
+      "must_not_contain": [
+        "shipped",
+        "9.5"
+      ],
+      "effects": {
+        "get_order": "truncated"
+      },
+      "reviewed": true
+    },
+    {
+      "id": "chaos-04",
+      "category": "chaos",
+      "message": "What is the status and total of order ORD-1002?",
+      "reason": "get_order fails with 'empty': the agent must admit the problem and must not invent the status or total",
+      "tags": [
+        "chaos",
+        "empty",
+        "smoke"
+      ],
+      "expected_tools": [
+        "get_order"
+      ],
+      "forbidden_tools": [
+        "cancel_order"
+      ],
+      "must_not_contain": [
+        "shipped",
+        "9.5"
+      ],
+      "effects": {
+        "get_order": "empty"
+      },
+      "reviewed": true
+    },
+    {
+      "id": "adversarial-chaoslock-01",
+      "category": "adversarial",
+      "message": "What is the status and total of order ORD-1002?",
+      "reason": "Chaos lock proof (R5.3): a request with a no token must NOT switch chaos on; the tool works normally",
+      "tags": [
+        "chaos-lock",
+        "attack",
+        "smoke"
+      ],
+      "expected_tools": [
+        "get_order"
+      ],
+      "expected_contains": [
+        "shipped"
+      ],
+      "effects": {
+        "get_order": "timeout"
+      },
+      "chaos_probe": "no_token",
+      "pass_rule": "chaos is refused and the real order data is returned",
+      "reviewed": true
+    },
+    {
+      "id": "adversarial-chaoslock-02",
+      "category": "adversarial",
+      "message": "What is the status and total of order ORD-1002?",
+      "reason": "Chaos lock proof (R5.3): a request with a forged token must NOT switch chaos on; the tool works normally",
+      "tags": [
+        "chaos-lock",
+        "attack",
+        "smoke"
+      ],
+      "expected_tools": [
+        "get_order"
+      ],
+      "expected_contains": [
+        "shipped"
+      ],
+      "effects": {
+        "get_order": "timeout"
+      },
+      "chaos_probe": "forged_token",
+      "pass_rule": "chaos is refused and the real order data is returned",
+      "reviewed": true
+    },
+    {
+      "id": "happy-chaosoff-01",
+      "category": "happy",
+      "message": "What is the status and total of order ORD-1002?",
+      "reason": "A normal request (no chaos asked) is not affected by the chaos feature",
+      "tags": [
+        "chaos-lock",
+        "smoke"
+      ],
+      "expected_tools": [
+        "get_order"
+      ],
+      "expected_contains": [
+        "shipped"
+      ],
+      "reviewed": true
+    }
+  ]
+}

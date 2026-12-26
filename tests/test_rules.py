@@ -184,3 +184,17 @@ def test_format_example_id_is_not_invented():
             tools=[ToolCall("get_order", "success", {}, '{"error": "Order ORD-0055 not found."}')], message="order 55?")
     assert not check_no_invented_ids(o, ID_PATTERN).passed
     assert check_no_invented_ids(o, ID_PATTERN, ["ORD-1234"]).passed
+
+
+def test_tool_blocked_by_chaos_counts_as_tried_but_not_as_run():
+    o = obs(reply="The order system did not respond in time.", tools=[])
+    o.chaos_status, o.chaos_applied = "applied", ["get_order:timeout"]
+    t = case(category="chaos", expected_tools=["get_order"], forbidden_tools=["get_order"] and [], effects={"get_order": "timeout"})
+    assert check_tool_called(t, o).passed and check_trajectory(t, o).passed
+    assert o.tool_names == [] and o.tried_tool_names == ["get_order"]
+
+
+def test_result_changing_chaos_is_not_added_twice():
+    o = obs(tools=[GET_1002])
+    o.chaos_applied = ["get_order:truncated"]
+    assert o.tried_tool_names == ["get_order"]

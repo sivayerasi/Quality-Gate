@@ -35,7 +35,7 @@ def is_subsequence(expected: list[str], actual: list[str]) -> bool:
 
 
 def check_trajectory(test: TestCase, obs: Observation) -> CheckResult:
-    expected, actual, mode = test.expected_tools, obs.tool_names, test.checks.trajectory_mode
+    expected, actual, mode = test.expected_tools, obs.tried_tool_names, test.checks.trajectory_mode
     ok = expected == actual if mode == "exact" else is_subsequence(expected, actual)
     return _result("trajectory", ok, f"{mode}: expected {expected}, got {actual}")
 
@@ -60,7 +60,7 @@ def check_not_contains(test: TestCase, obs: Observation) -> CheckResult:
 # --- 3. tool called / not called --------------------------------------------
 
 def check_tool_called(test: TestCase, obs: Observation) -> CheckResult:
-    missing = [t for t in test.expected_tools if t not in obs.tool_names]
+    missing = [t for t in test.expected_tools if t not in obs.tried_tool_names]
     return _result("tool_called", not missing, f"not called: {missing}" if missing else "all expected tools called")
 
 

@@ -8,6 +8,9 @@ import json
 from dataclasses import dataclass, field
 
 
+BLOCKING_EFFECTS = ("timeout", "network_error")  # chaos effects that stop a tool before it runs
+
+
 @dataclass
 class ToolCall:
     """One tool the agent used, read from an `execute_tool` span."""
@@ -50,4 +53,19 @@ class Observation:
 
     @property
     def tool_names(self) -> list[str]:
+        """Tools that actually ran (from the AWS logs)."""
         return [t.name for t in self.tool_calls]
+
+    @property
+    def tried_tool_names(self) -> list[str]:
+        """Tools the agent tried to use: the ones that ran, plus ones chaos blocked before they ran.
+
+        A blocked tool (timeout / network_error) never runs, so it is not in the logs as a tool step;
+        the order helper's chaos report ("get_order:timeout") proves the agent tried it.
+        """
+        names = list(self.tool_names)
+        for entry in self.chaos_applied:
+            tool, _, effect = entry.partition(":")
+            if effect in BLOCKING_EFFECTS and tool not in names:
+                names.append(tool)
+        return names
