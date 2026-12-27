@@ -456,7 +456,7 @@
         "aws.genai.token_count_total": 1111,
         "retry_attempts": 0,
         "PlatformType": "AWS::BedrockAgentCore",
-        "aws.auth.account.access_key": "ASIA2IMXZJGCXIXC6Z3K",
+        "aws.auth.account.access_key": "<AWS_KEY_ID>",
         "session.id": "qg-20261226T160542Z-happy-07-3a66c2a221914028873d465b29256cd3"
       },
       "status": {
@@ -759,7 +759,7 @@
         "aws.genai.token_count_total": 1260,
         "retry_attempts": 0,
         "PlatformType": "AWS::BedrockAgentCore",
-        "aws.auth.account.access_key": "ASIA2IMXZJGCXIXC6Z3K",
+        "aws.auth.account.access_key": "<AWS_KEY_ID>",
         "session.id": "qg-20261226T160542Z-happy-07-3a66c2a221914028873d465b29256cd3"
       },
       "status": {
@@ -1730,7 +1730,7 @@
         "aws.genai.token_count_total": 1315,
         "retry_attempts": 0,
         "PlatformType": "AWS::BedrockAgentCore",
-        "aws.auth.account.access_key": "ASIA2IMXZJGCXIXC6Z3K",
+        "aws.auth.account.access_key": "<AWS_KEY_ID>",
         "session.id": "qg-20261226T160542Z-happy-07-3a66c2a221914028873d465b29256cd3"
       },
       "status": {

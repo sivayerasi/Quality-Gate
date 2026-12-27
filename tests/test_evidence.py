@@ -69,3 +69,10 @@ def test_missing_fail_run_is_an_error(tmp_path):
     make_run(root, "20260103T000000Z", "PASS", [])
     with pytest.raises(evidence.EvidenceError, match="missing runs"):
         evidence.collect(None, "order_helper", root, tmp_path / "e", FakeLogs(), "g", [ACCT], "")
+
+
+def test_access_key_ids_are_hidden_and_caught():
+    fake = "ASIA" + "EXAMPLE" * 2 + "XY"   # 20 chars, shaped like a temporary key id
+    out = redact(f'"aws.auth.account.access_key": "{fake}"', [ACCT])
+    assert fake not in out and "<AWS_KEY_ID>" in out
+    assert find_secrets(f"key {fake}", []) == [fake[:8] + "…"]
