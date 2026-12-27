@@ -13,7 +13,7 @@ The riskiest bet is a wrong judge. The judge must not share blind spots with the
 | Role | Model | Calls per run |
 |---|---|---|
 | Order helper (target) | **Claude Haiku** | ~51 |
-| Judge | **Amazon Nova Pro** (temperature 0) | ~19 (the 4 adversarial tests are rule-only) |
+| Judge | **Amazon Nova Pro** (temperature 0) via Strands Evals `OutputEvaluator` | ~19 (adversarial tests are rule-only) |
 | Test generator | **Claude Sonnet** | 0 per run (runs once, on demand) |
 
 - All model IDs live in config, not in code.

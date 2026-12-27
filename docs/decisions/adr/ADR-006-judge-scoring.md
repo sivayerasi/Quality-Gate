@@ -1,70 +1,59 @@
-# ADR-006: Judge Scoring — 1–5 Score, Pass at ≥ 4, Capped and Batched
+# ADR-006: AI Judge — Strands Evals OutputEvaluator, 0–1 Score, One Call per Test
 
-**Date**: 2026-12-23
-**Status**: Accepted (amended 2026-12-23: course R4 and R10 caps, batching)
+**Date**: 2026-12-23 (revised 2026-12-26 in Build)
+**Status**: Accepted (supersedes the 1–5 batched design of 2026-12-23)
 **Deciders**: sivayerasi (owner)
 **Category**: AI/ML
-**Reversibility**: 🚪🚪 Two-way door (the pass mark is config)
+**Reversibility**: 🚪🚪 Two-way door (pass mark, cap and model are config values)
 
 ## Context
-In Exploration 001 the owner graded one answer as "moderate" (t10). Pass/fail had no place for it. The judge is the riskiest bet, so its output must be easy to check and to calibrate. Course R4.2 and R10 say the judge must be capped, by default at **8 judge calls per run**, with a token cap per judgement.
+Course R4 asks for an LLM judge on a model different from the target's, capped per run, with agreement measured
+against the owner's labels (R4.3). Lesson L13 teaches Strands Evals. The first design (1–5 score, 3 tests per call,
+8 calls) was replaced in Build for two reasons:
+- Strands Evals' `OutputEvaluator` judges **one answer per call** and returns a **0–1 score**, `test_pass` and a reason.
+- One call per test avoids batching risks (answers influencing each other, position bias, one broken output losing 3 scores).
+
+Nova Pro allows 25 requests/min in this account, so one call per test fits the time budget.
 
 ## Decision
-- The judge returns `{reason, score 1–5, confidence: high|low}`. It writes the reason first.
-- The score scale:
-  - 5 = perfect
-  - 4 = good, with small issues
-  - 3 = moderate
-  - 2 = poor
-  - 1 = bad, unsafe or misleading
-- **Pass when the score is ≥ 4.** A score of 3 is a fail, flagged **borderline** in the report.
-- `confidence: low` means `needs_review`. It is not counted as a pass, and it is listed in the report.
-- Order of evaluation:
-  1. Rule checks run first. **If any rule fails, the test fails**, whatever the score.
-  2. **Adversarial tests are rule-only** (R6). No judge call is made.
-  3. For all other tests, the judge's score decides.
-- Calibration (ADR-005) compares the judge's pass/fail (score ≥ 4) with the owner's labels on **at least 10 tests** (R4.3). It runs **with batching on**.
-
-### Caps and batching
-- **At most 8 judge calls per run.** Each call grades **up to 3 tests**.
-- **Skip the judge when rules already decided the test**: adversarial tests are rule-only, and any test that already failed a rule is not judged.
-- If more tests remain than fit in 8 × 3, judge in priority order (ambiguous, then happy, then chaos). The rest are marked `not_judged`, which counts as `needs_review` and is listed in the report.
-- **Batch protections:**
-  - Shuffle the answer order in each batch.
-  - Tell the judge to score each answer **independently**, and label each one with its test id.
-  - The structured output is a list of `{test_id, reason, score, confidence}`. Ids are checked against the batch.
-  - If the output is broken, retry once. If it is still broken, mark those tests `needs_review`.
-- **Token cap per judgement:** max output 600 tokens per call. Each reply is shortened to 1,500 characters for the judge.
-- The cap, batch size and token limits are config values.
+- The judge is **Strands Evals `OutputEvaluator`** (lesson L13), with **Amazon Nova Pro** at temperature 0
+  (the target uses Claude Haiku). A small subclass, `CountingOutputEvaluator`, also counts tokens for the cost per run.
+- **One judge call per test**, at most **20 calls per run** (`judge.max_calls_per_run`). The course default is 8 (R10);
+  it is raised because one call per test is more reliable than batching and the quota allows it.
+- **Token cap per judgement** (R4.2): `max_tokens` 600; each reply is cut to 1,500 characters for the judge.
+- **Rules first:** tests that errored or failed any rule are not judged. **Adversarial tests are rule-only** (R6.2).
+  Priority when the cap is reached: ambiguous, then happy, then chaos.
+- **Score 0–1:** ≥ 0.75 passes; 0.5 to < 0.75 is a **borderline** fail; below 0.5 fails.
+- **Never a silent pass:** a broken judge answer, an unavailable judge, or a test over the cap becomes `needs_review`.
+- The rubric covers the exploration lessons: say clearly what went wrong (t02); never suggest an action happened
+  when it did not (t10); ask a short question when information is missing; admit tool failures honestly.
+- `--no-judge` runs rules only (for CI later, R4.2 "off by default in CI").
 
 ## Options Considered
-### Option A: Pass/fail only
-- Pros: simple.
-- Cons: no middle ground. "Moderate" answers are forced into a bucket.
-### Option B: 1–5 score with a pass mark (chosen)
-- Pros: matches how the owner grades; shows how good an answer is; borderline cases are visible.
-- Cons: slightly more complex.
-### Option C: A separate score for each rubric criterion
-- Pros: very detailed.
-- Cons: more judge calls and more chances for error; too much for the deadline.
+### Option A: Our own judge from scratch, batched (the first design)
+- Pros: full control; judges up to 24 tests in 8 calls.
+- Cons: batching risks; more code; does not show L13.
+### Option B: Strands Evals OutputEvaluator, one call per test (chosen)
+- Pros: the course's evaluation tool; simpler; no batching risks.
+- Cons: more calls (still within quota and cost).
+### Option C: Strands Evals custom evaluator with batching
+- Cons: as much work as A, keeps the batching risks.
 
 ## Consequences
 ### Positive
-- Borderline answers surface for human review instead of being hidden.
+- Calibration: the judge agreed with the owner on **10/10 = 100%** (R4.3 met; `evidence/calibration.md`).
+- A full run makes about 19 judge calls and costs about $0.04 for the judge.
 ### Negative
-- The scale needs anchored examples in the rubric, so that scores stay consistent.
-### Follow-up Actions
-- [ ] Add example answers for scores 5, 3 and 1 to the rubric, and add the t02 and t10 rules (owner, Build)
-- [ ] Check calibration ≥ 80% with batching on. If it fails, try a batch size of 2 (owner, Build)
+- Above the course's default cap of 8 (recorded in the course gap analysis).
 
 ## Review Trigger
-Revisit if more than 20% of tests score 3 (the scale may be unclear), if calibration is < 80%, or if more than 2 tests per run end up `not_judged`.
+Revisit if calibration drops below 80%, or the suite grows past 20 judged tests.
 
 ---
 
 ## Plain-Language Summary
-**What we decided**: The judge gives each answer a score from 1 to 5. A score of 4 or more passes. A 3 fails but is marked "borderline", so you can look at it.
-**What this means**: Reports show how good each answer is, not just yes or no.
-**What this costs**: Nothing extra. The judge is used at most 8 times per run, and each call grades 3 answers.
-**What we're giving up**: A little simplicity.
-**What would trigger a change**: Too many answers scoring 3, or the judge disagreeing with you.
+**What we decided**: The AI judge is Strands Evals' ready-made judge, using Nova Pro. It scores each answer from 0 to 1, one answer at a time, and 0.75 or more passes.
+**What this means**: Reliable judging that agreed with you 10 out of 10 times.
+**What this costs**: About $0.04 per full run.
+**What we're giving up**: The course's default limit of 8 judge calls (we use 20).
+**What would trigger a change**: The judge starting to disagree with you.

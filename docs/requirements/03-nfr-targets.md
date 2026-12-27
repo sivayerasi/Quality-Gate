@@ -30,7 +30,7 @@
 |---|---|
 | Tests per run | max 40 (default suite has 25) |
 | Target model calls per test | max 2. **Approval tests: max 4.** The reason is recorded in ADR-004. |
-| Judge calls per run | max **8**, 3 tests per call (ADR-006) |
+| Judge calls per run | max **20**, one test per call (ADR-006, revised in Build) |
 | Time per test | max **60 s** |
 | Time per run | max **10 min** |
 | Input length | max **3,000 characters**, no exceptions |
@@ -56,7 +56,7 @@
 ## Fitness Checks (to automate later)
 - A run takes more than 600 s, or a single test takes more than 60 s.
 - A run costs ≥ $0.50.
-- A run makes more than 8 judge calls.
+- A run makes more than 20 judge calls (ADR-006, one call per test).
 - Any input is longer than 3,000 characters.
 - Repeatability: 10 runs, then count how many times the verdict changed.
 

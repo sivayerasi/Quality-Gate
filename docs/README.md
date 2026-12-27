@@ -9,6 +9,7 @@
 | `requirements/04-risks.md` | Risks and backup plans |
 | `requirements/05-decision-backlog.md` | The list of design decisions to make |
 | `requirements/handoff.md` | A 1-page summary of the requirements |
+| `security-note-2026-12-27.md` | An access-key-id exposure in evidence traces: impact, fix, and the session revoke |
 | `requirements/course-gap-analysis.md` | Course P08 requirements compared with our design: what we meet, what we changed, what we skipped |
 | `decisions/adr/` | The design decisions (ADR-001 to ADR-014) |
 | `decisions/build-readiness.md` | The architecture summary and the 4-day build plan |

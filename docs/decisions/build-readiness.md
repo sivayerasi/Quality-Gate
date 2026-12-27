@@ -1,5 +1,7 @@
 # Build Readiness: Quality Gate
 
+> **Build status (2026-12-27): done.** Full gate PASS 25/25, baseline set, evidence collected. See the root README for results.
+
 **Updated**: 2026-12-23 (after the course gap analysis)
 **Decisions completed**: 14 (ADR-001 to ADR-014)
 **Decisions deferred**: D11, CI/CD (later)
