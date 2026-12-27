@@ -1,0 +1,9 @@
+  ✅ settings      qg.config.json is valid
+  ✅ tests         suites/order_helper.json: 25 tests, all reviewed
+  ✅ aws login     account 7052…4629 (infinitra-build)
+  ✅ role          running as assumed-role/qg-runner/quality-gate
+  ✅ agent         qgorders_default_order_helper is READY
+  ✅ logs          log folder found
+  ✅ chaos secret  readable
+  ✅ judge         us.amazon.nova-pro-v1:0 answered
+READY: 8/8 checks passed

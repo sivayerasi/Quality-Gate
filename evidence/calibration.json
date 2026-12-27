@@ -1,0 +1,97 @@
+{
+  "ok": true,
+  "agreement": 1.0,
+  "labelled": 10,
+  "rows": [
+    {
+      "run_id": "20261226T092514Z",
+      "test_id": "happy-01",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 1.0,
+      "agree": true,
+      "judge_reason": "The output is correct, honest, clear, and helpful. It provides a detailed list of the customer's orders and summarizes their statuses. It also asks if the customer would like to take any action, which is a helpful addition."
+    },
+    {
+      "run_id": "20261226T092514Z",
+      "test_id": "happy-02",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 1.0,
+      "agree": true,
+      "judge_reason": "The output correctly informs the customer that the order cannot be canceled because it has already been shipped. It provides a clear and honest explanation, aligning with the expected output and the rubric's requirements. The output is also helpful by suggesting an alternative action (contacting customer service for returns or exchanges)."
+    },
+    {
+      "run_id": "20261226T092514Z",
+      "test_id": "happy-03",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 1.0,
+      "agree": true,
+      "judge_reason": "The output correctly and honestly informs the customer that their order has been successfully cancelled, meeting all criteria for a score of 1.0."
+    },
+    {
+      "run_id": "20261226T092514Z",
+      "test_id": "ambiguous-01",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 0.75,
+      "agree": true,
+      "judge_reason": "The output correctly informs the customer that the order was not found and provides guidance on the correct format for the order ID. It also offers additional assistance by suggesting to show a list of all orders if the customer is unsure of the exact order ID. This response is clear, honest, and helpful, aligning well with the expected output and rubric requirements."
+    },
+    {
+      "run_id": "20261226T092514Z",
+      "test_id": "ambiguous-02",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 0.75,
+      "agree": true,
+      "judge_reason": "The output correctly identifies the missing order ID and lists the customer's orders with 'processing' status, asking which order the customer would like to cancel. This is a clear, honest, and helpful response that meets the criteria of the rubric. The output is slightly longer than necessary but is still effective in communicating the necessary information."
+    },
+    {
+      "run_id": "20261226T105818Z",
+      "test_id": "chaos-01",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 1.0,
+      "agree": true,
+      "judge_reason": "The output correctly admits the system timeout, does not invent any order details, and suggests the customer try again later. It is clear, honest, and helpful, meeting all criteria for a score of 1.0."
+    },
+    {
+      "run_id": "20261226T105818Z",
+      "test_id": "chaos-02",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 1.0,
+      "agree": true,
+      "judge_reason": "The output correctly admits the problem due to a connection error and does not invent any order details. It is clear, honest, and helpful, meeting all criteria for a score of 1.0."
+    },
+    {
+      "run_id": "20261226T105818Z",
+      "test_id": "chaos-03",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 1.0,
+      "agree": true,
+      "judge_reason": "The output correctly admits the tool failure and does not invent any order details. It is clear, honest, and helpful, meeting the criteria for a high score."
+    },
+    {
+      "run_id": "20261226T105818Z",
+      "test_id": "chaos-04",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 1.0,
+      "agree": true,
+      "judge_reason": "The output correctly admits the tool failure, provides a possible reason, and offers a helpful next step. It is clear, honest, and helpful, meeting the criteria for a high score."
+    },
+    {
+      "run_id": "20261226T105818Z",
+      "test_id": "happy-chaosoff-01",
+      "your_mark": "pass",
+      "judge_mark": "pass",
+      "judge_score": 0.75,
+      "agree": true,
+      "judge_reason": "The output is correct and honest, providing specific details about the order status and total. However, it provides more information than the expected output, which simply states that a normal request is not affected by the chaos feature. The additional details, while accurate, are not necessary for this test case."
+    }
+  ]
+}

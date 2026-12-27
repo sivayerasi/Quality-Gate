@@ -148,6 +148,34 @@ def _doctor_cmd(args: argparse.Namespace) -> int:
     return EXIT_OK if all(c.ok for c in checks) else EXIT_FAIL
 
 
+# --- qg evidence --------------------------------------------------------------------------
+
+def _evidence_cmd(args: argparse.Namespace) -> int:
+    from . import evidence
+    from .aws import get_session
+    from .doctor import render, run_doctor
+    from .traces import find_agent_log_group
+    try:
+        config = load_config(args.config)
+        session = get_session(config)
+        account = session.client("sts").get_caller_identity()["Account"]
+        logs = session.client("logs")
+        group = find_agent_log_group(logs, config.target(args.target).runtime_name)
+        doctor_text = render(run_doctor(args.config, args.target))
+        result = evidence.collect(config, args.target, Path(args.runs_dir), Path(args.out), logs, group, [account],
+                                  doctor_text, args.pass_run, args.fail_run, args.chaos_run)
+    except evidence.EvidenceError as e:
+        print(f"INVALID\n{e}", file=sys.stderr)
+        return EXIT_INVALID
+    except Exception as e:
+        print(f"INCOMPLETE: {_explain_aws_error(e, config)}", file=sys.stderr)
+        return EXIT_INCOMPLETE
+    print(f"OK: evidence written to {args.out}/ (account ids hidden, checked)")
+    for f in result["files"]:
+        print(f"  {f}")
+    return EXIT_OK
+
+
 # --- qg generate -------------------------------------------------------------------------
 
 def _generate_cmd(args: argparse.Namespace, ask=None) -> int:
@@ -252,6 +280,14 @@ def build_parser() -> argparse.ArgumentParser:
     doc = sub.add_parser("doctor", help="health check: login, role, agent, logs, secret, judge")
     doc.add_argument("--target", default="order_helper")
     doc.set_defaults(func=_doctor_cmd)
+
+    ev = sub.add_parser("evidence", help="collect proof (reports, traces, calibration) into evidence/")
+    ev.add_argument("--target", default="order_helper")
+    ev.add_argument("--out", default="evidence")
+    ev.add_argument("--pass-run", help="default: the baseline run")
+    ev.add_argument("--fail-run", help="default: the latest full run that failed")
+    ev.add_argument("--chaos-run", help="default: the latest chaos suite run")
+    ev.set_defaults(func=_evidence_cmd)
 
     gen = sub.add_parser("generate", help="the AI test writer creates the full test suite")
     gen.add_argument("--target", default="order_helper")
