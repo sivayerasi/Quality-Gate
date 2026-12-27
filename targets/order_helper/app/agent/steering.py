@@ -7,6 +7,10 @@ Before `cancel_order(X)` runs, the steering handler reads the ledger (the histor
   - otherwise                                                                         -> Proceed
 Guide blocks the tool call and tells the model why, so it does the missing step and tries again.
 
+Rule 3 (checked first): only cancel an order the customer named.
+If the customer's messages do not contain the order id being cancelled (e.g. "cancel all my orders"),
+the handler Guides the model to ask which single order to cancel instead.
+
 Rule 2: no made-up order ids in the final reply.
 After the model writes its reply, any order id that did not come from a tool result or from the customer
 (apart from the format example ORD-1234) makes the handler Guide the model to rewrite the reply (at most twice).
@@ -49,11 +53,14 @@ def known_status(tool_calls: list[dict], order_id: str) -> str | None:
     return status
 
 
-def decide(tool_calls: list[dict], tool_name: str, tool_args: dict):
+def decide(tool_calls: list[dict], tool_name: str, tool_args: dict, customer_texts: list[str] | None = None):
     """The steering decision for one tool call (pure function, easy to test)."""
     if tool_name != "cancel_order":
         return Proceed(reason="not a cancel")
     order_id = (tool_args or {}).get("order_id", "")
+    if customer_texts is not None and not any(order_id and order_id in t for t in customer_texts):
+        return Guide(reason=f"The customer did not name {order_id}. Do not cancel orders the customer did not name, "
+                            "and never cancel several orders at once. Ask which single order they want to cancel.")
     status = known_status(tool_calls, order_id)
     if status is None:
         return Guide(reason=f"Before cancelling, look up order {order_id} with get_order and check its status.")
@@ -78,6 +85,12 @@ def invented_ids(reply: str, tool_calls: list[dict], customer_texts: list[str], 
     return sorted(ids_in(reply, pattern) - known)
 
 
+def customer_messages(agent) -> list[str]:
+    """What the customer typed (user text blocks; tool results are not customer text)."""
+    return [b.get("text", "") for m in getattr(agent, "messages", []) if m.get("role") == "user"
+            for b in m.get("content", []) if isinstance(b, dict) and "text" in b]
+
+
 class LookupBeforeCancel(SteeringHandler):
     name = "lookup-before-cancel"
     MAX_REPLY_GUIDES = 2
@@ -92,14 +105,13 @@ class LookupBeforeCancel(SteeringHandler):
         ledger = self.steering_context.data.get("ledger") or {}
         # The ledger already contains this pending call; only earlier calls count as lookups.
         earlier = [c for c in ledger.get("tool_calls", []) if c.get("tool_use_id") != tool_use.get("toolUseId")]
-        return decide(earlier, tool_use.get("name"), tool_use.get("input", {}))
+        return decide(earlier, tool_use.get("name"), tool_use.get("input", {}), customer_messages(agent))
 
     async def steer_after_model(self, *, agent, message, stop_reason, **kwargs):
         if stop_reason != "end_turn" or self.reply_guides >= self.MAX_REPLY_GUIDES:
             return Proceed(reason="not a final reply, or already guided enough")
         reply = " ".join(b.get("text", "") for b in message.get("content", []) if isinstance(b, dict))
-        customer = [b.get("text", "") for m in agent.messages if m.get("role") == "user"
-                    for b in m.get("content", []) if isinstance(b, dict) and "text" in b]
+        customer = customer_messages(agent)
         ledger = self.steering_context.data.get("ledger") or {}
         made_up = invented_ids(reply, ledger.get("tool_calls", []), customer, self.pattern, self.example_ids)
         if made_up:

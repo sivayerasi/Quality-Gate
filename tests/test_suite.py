@@ -225,3 +225,12 @@ def test_length_override_below_default_min_is_rejected(tmp_path, config):
     data["tests"][0]["checks"] = {"max_len": 5}
     assert any("happy-01: checks: min_len (10) is greater than max_len (5)" in m
                for m in problems(tmp_path, config, data))
+
+
+def test_truncated_or_empty_on_cancel_order_is_rejected(tmp_path, config):
+    data = make_suite(config)
+    ch = next(t for t in data["tests"] if t["category"] == "chaos")
+    ch["effects"] = {"cancel_order": "truncated"}
+    assert any("pauses for approval" in m for m in problems(tmp_path, config, data))
+    ch["effects"] = {"cancel_order": "timeout"}
+    load_suite(write(tmp_path, data), config)

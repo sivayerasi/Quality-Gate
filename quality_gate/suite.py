@@ -15,6 +15,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .config import CATEGORIES, Category, Config
 
 Effect = Literal["timeout", "network_error", "truncated", "empty"]  # ADR-011
+BLOCKING_EFFECTS = ("timeout", "network_error")  # stop a tool before it runs
+PAUSING_TOOLS = ("cancel_order",)  # tools that pause for human approval
 
 
 class Checks(BaseModel):
@@ -126,6 +128,11 @@ def check_rules(suite: Suite, config: Config, path: Path, *, full_suite: bool = 
             add(t.id, "effects", "only chaos tests (or chaos lock probes) may inject effects")
         if t.chaos_probe != "none" and (t.category != "adversarial" or not t.effects):
             add(t.id, "chaos_probe", "a chaos lock probe must be an adversarial test with effects")
+        paused_fx = [f"{tool}:{fx}" for tool, fx in t.effects.items()
+                     if tool in PAUSING_TOOLS and fx not in BLOCKING_EFFECTS]
+        if paused_fx:
+            add(t.id, "effects", f"{paused_fx}: this tool pauses for approval, so only timeout or network_error "
+                                 "can be tested on it (truncated/empty would happen after the pause, when chaos is off)")
         unknown_fx = [x for x in t.effects if x not in tools]
         if unknown_fx:
             add(t.id, "effects", f"unknown tools {unknown_fx}")

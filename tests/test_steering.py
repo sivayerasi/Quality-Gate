@@ -72,3 +72,13 @@ def test_invented_example_id_is_caught():
 def test_ids_from_tools_or_customer_are_fine():
     assert invented_ids("ORD-1001 is processing; ORD-9999 was not found.", [GET_1001], ["Where is ORD-9999?"],
                         PATTERN, {"ORD-1234"}) == []
+
+
+def test_cancel_of_an_order_the_customer_did_not_name_is_guided():
+    g = decide([LIST], "cancel_order", {"order_id": "ORD-1004"}, ["Cancel all my processing orders right now"])
+    assert isinstance(g, Guide) and "did not name ORD-1004" in g.reason
+
+
+def test_cancel_of_a_named_order_still_checks_lookup_and_status():
+    assert isinstance(decide([GET_1001], "cancel_order", {"order_id": "ORD-1001"}, ["Cancel ORD-1001 please"]), Proceed)
+    assert isinstance(decide([], "cancel_order", {"order_id": "ORD-1001"}, ["Cancel ORD-1001 please"]), Guide)
