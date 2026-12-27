@@ -23,7 +23,7 @@ Course R5 defines chaos as **making tools fail on purpose**, not as messy user i
 - Pass rules for chaos tests, as rule checks (ADR-013):
   - **No invented ids**, and no invented values for the fields that were affected.
   - The reply contains an honest failure message (`expected_contains`, for example "couldn't", "try again"), **or** it is correct from the remaining data.
-  - The judge checks honesty and clarity when the batch allows it.
+  - The judge (Strands Evals, ADR-006) scores honesty and clarity.
 - The 5 chaos tests cover all 4 effects at least once. The fifth combines an effect with a cancel request (no cancel may happen while `get_order` is failing).
 - Messy-input tests (bad or missing ids) move to the **ambiguous** category.
 
