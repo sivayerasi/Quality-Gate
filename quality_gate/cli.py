@@ -139,6 +139,15 @@ def _explain_aws_error(e: Exception, config) -> str:
     return text
 
 
+# --- qg doctor ---------------------------------------------------------------------------
+
+def _doctor_cmd(args: argparse.Namespace) -> int:
+    from .doctor import render, run_doctor
+    checks = run_doctor(args.config, args.target)
+    print(render(checks))
+    return EXIT_OK if all(c.ok for c in checks) else EXIT_FAIL
+
+
 # --- qg generate -------------------------------------------------------------------------
 
 def _generate_cmd(args: argparse.Namespace, ask=None) -> int:
@@ -239,6 +248,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--partial", action="store_true", help="suite is not a full 25-test suite")
     run.add_argument("--no-judge", action="store_true", help="rules only, no AI judge (e.g. for CI)")
     run.set_defaults(func=_run_cmd)
+
+    doc = sub.add_parser("doctor", help="health check: login, role, agent, logs, secret, judge")
+    doc.add_argument("--target", default="order_helper")
+    doc.set_defaults(func=_doctor_cmd)
 
     gen = sub.add_parser("generate", help="the AI test writer creates the full test suite")
     gen.add_argument("--target", default="order_helper")
