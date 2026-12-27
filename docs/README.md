@@ -2,6 +2,7 @@
 
 | Folder / file | What it is |
 |---|---|
+| `study-guide.md` | **Start here:** how the whole project works, what calls what, and likely questions |
 | `requirements/00-project-brief.md` | What we're building, for whom, the goals and limits |
 | `requirements/01-compliance.md` | Data rules: fake data only, no secrets |
 | `requirements/02-stakeholders.md` | Who is involved: the owner and the instructor |
