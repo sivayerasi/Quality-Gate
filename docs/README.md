@@ -13,5 +13,6 @@
 | `security-note-2026-12-27.md` | An access-key-id exposure in evidence traces: impact, fix, and the session revoke |
 | `requirements/course-gap-analysis.md` | Course P08 requirements compared with our design: what we meet, what we changed, what we skipped |
 | `decisions/adr/` | The design decisions (ADR-001 to ADR-014) |
+| `decisions/wa-review-2026-12-28.md` | Well-Architected review: six pillars, findings, trade-offs, action items |
 | `decisions/build-readiness.md` | The architecture summary and the 4-day build plan |
 | `explorations/` | Experiment records (Exploration 001) |
