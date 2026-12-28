@@ -150,4 +150,7 @@ broken target, CI later, and the AI test writer is a core feature (the course li
 
 ## Docs
 
+Something broken? See [`docs/runbook.md`](docs/runbook.md).
+
+
 [`docs/README.md`](docs/README.md): requirements, design decisions (ADR-001 to ADR-014), build plan, exploration.

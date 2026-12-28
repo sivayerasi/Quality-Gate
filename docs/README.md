@@ -2,6 +2,7 @@
 
 | Folder / file | What it is |
 |---|---|
+| `runbook.md` | What to do when something breaks (10 common problems and fixes) |
 | `study-guide.md` | **Start here:** how the whole project works, what calls what, and likely questions |
 | `requirements/00-project-brief.md` | What we're building, for whom, the goals and limits |
 | `requirements/01-compliance.md` | Data rules: fake data only, no secrets |
